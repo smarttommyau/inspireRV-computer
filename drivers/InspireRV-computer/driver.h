@@ -3,6 +3,8 @@
 #include "funconfig.h"
 #include "../../data/buttons.h"
 #include "ch32v003_GPIO_branchless.h"
+#include <stdlib.h>
+#include <stdio.h>
 
 #ifdef WS2812BSIMPLE_IMPLEMENTATION
 #if FUNCONF_SYSTICK_USE_HCLK != 1
@@ -10,7 +12,7 @@
 #endif
 
 // README: ACT Button is connected to PA2 !!!!!
-void gpio_init_act(void) {
+static inline void gpio_init_act(void) {
     // Enable GPIOA
     RCC->APB2PCENR |= RCC_APB2Periph_GPIOA;
     // PA2 is input
@@ -19,31 +21,30 @@ void gpio_init_act(void) {
     GPIOA->BSHR = ((uint32_t)1<<2);
 }
 // CHANGE THIS TOO IF YOU DONT USE PA2 FOR ACT BUTTON
-uint32_t gpio_act_pressed(void) {
+static inline uint32_t gpio_act_pressed(void) {
     // check the value of pa2 is low
     //return ((GPIOA->INDR & (1 << 2)) == 0);
     return !(GPIOA->INDR >> 2);
 }
-void ADC_init(void) {
+static inline void ADC_init(void) {
     // gpio_init_act();
     GPIO_ADCinit();
 }
 
-uint16_t ADC_read(void) {
+static inline uint16_t ADC_read(void) {
     return GPIO_analogRead(GPIO_Ain7_D4);
 }
 
-uint16_t ADC_read_pad(void) {
+static inline uint16_t ADC_read_pad(void) {
     return GPIO_analogRead(GPIO_Ain2_C4);
 }
 
-uint16_t ADC_read_smallboard(void) {
+static inline uint16_t ADC_read_smallboard(void) {
     //return GPIO_analogRead(GPIO_Ain4_D3);
     return GPIO_analogRead(GPIO_Ain2_C4);
 }
 
-#include <stdio.h>
-uint16_t multiple_ADC_reads(uint16_t (*matrix)(void), uint8_t samples) {
+static inline uint16_t multiple_ADC_reads(uint16_t (*matrix)(void), uint8_t samples) {
     uint64_t adc = 0;
     for (int8_t i = 0; i < samples; i++) {
         uint16_t _adc = matrix();
@@ -55,7 +56,7 @@ uint16_t multiple_ADC_reads(uint16_t (*matrix)(void), uint8_t samples) {
 }
 
 #define no_button_pressed -1
-int8_t matrix_pressed(uint16_t (*matrix)(void)) {
+static inline int8_t matrix_pressed(uint16_t (*matrix)(void)) {
     const int8_t samples = 5;
     uint16_t adc = multiple_ADC_reads(matrix, samples);
     for (int8_t i = 0; i < NUM_BUTTONS; i++) {
@@ -81,7 +82,7 @@ typedef enum {
     JOY_MIDDLE = -9
 } JOY_Button;
 
-JOY_Button JOY_check_button(uint16_t adc_value) {
+static inline JOY_Button JOY_check_button(uint16_t adc_value) {
      //printf("Special ADC: %d\n", adc_value);
     if (abs(adc_value - JOY_2) <= SPECIAL_BUTTON_DEVIATION)
         return JOY_UP;
@@ -128,11 +129,11 @@ JOY_Button JOY_check_button(uint16_t adc_value) {
 #define JOY_8_pressed() (JOY_check_button(multiple_ADC_reads(ADC_read_smallboard, 5)) == JOY_DOWN)
 #define JOY_9_pressed() (JOY_check_button(multiple_ADC_reads(ADC_read_smallboard, 5)) == JOY_Y)
 
-uint16_t lower_half_ADC_channel(void) {return GPIO_analogRead(GPIO_Ain4_D3);}
-uint16_t upper_half_ADC_channel(void) {return GPIO_analogRead(GPIO_Ain3_D2);}
+static inline uint16_t lower_half_ADC_channel(void) {return GPIO_analogRead(GPIO_Ain4_D3);}
+static inline uint16_t upper_half_ADC_channel(void) {return GPIO_analogRead(GPIO_Ain3_D2);}
 #define no_button_pressed -1
 
-int8_t matrix_pressed_panel(void) {
+static inline int8_t matrix_pressed_panel(void) {
     const int8_t samples = 5;
     uint16_t adc = multiple_ADC_reads(ADC_read_smallboard, samples);
     #define PANEL_BUTTONS 9
@@ -145,11 +146,11 @@ int8_t matrix_pressed_panel(void) {
     return no_button_pressed;
 }
 
-int8_t matrix_pressed_two(void) {
+static inline int8_t matrix_pressed_two(void) {
     const int8_t samples = 5;
     uint16_t adc = multiple_ADC_reads(upper_half_ADC_channel, samples);
     if(adc > 60){
-        printf("upper ADC: %d\n", adc);
+        // printf("upper ADC: %d\n", adc);
     }
 
     #define UPPER_HALF_BUTTONS_START 32
@@ -159,29 +160,14 @@ int8_t matrix_pressed_two(void) {
             return i;
         }
     }
-    // non-linear ADC delta value 
-   /* for (int8_t i = 0; i < LOWER_HALF_BUTTONS / 2; i++) {
-        int deviation = abs(adc - buttons[i]);
-        if (deviation <= BUTTON_DEVIATION * 2) {
-            return i;
-        }
-    }
-    for (int8_t i = LOWER_HALF_BUTTONS / 2; i < LOWER_HALF_BUTTONS; i++) {
-        int deviation = abs(adc - buttons[i]);
-        if (deviation <= BUTTON_DEVIATION) {
-            return i;
-        }
-    }*/
-    // end non linear
     adc = multiple_ADC_reads(lower_half_ADC_channel, samples);
     if(adc > 60){
-        printf("lower ADC: %d\n", adc);
+        // printf("lower ADC: %d\n", adc);
     }
     #define LOWER_HALF_BUTTONS 32
     for (int8_t i = LOWER_HALF_BUTTONS; i < NUM_BUTTONS; i++) {
         int deviation = abs(adc - buttons[i]);
         if (deviation <= BUTTON_DEVIATION) {
-            //printf("Re Upper: %d\n", i);
             return i;
         }
     }
@@ -227,17 +213,17 @@ static inline uint8_t JOY_right_pressed(void) {
 
 #endif
 
-uint16_t rnval;
-uint16_t JOY_random(void) {
+static uint16_t rnval;
+static inline uint16_t JOY_random(void) {
   rnval = (rnval >> 0x01) ^ (-(rnval & 0x01) & 0xB400);
   return rnval;
 }
 
-void JOY_setseed_default(void){
+static inline void JOY_setseed_default(void){
   rnval = 0x1234;
 }
 
-void JOY_setseed(uint16_t seed){
+static inline void JOY_setseed(uint16_t seed){
   rnval = seed;
 }
 

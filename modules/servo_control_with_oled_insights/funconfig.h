@@ -5,7 +5,6 @@
 #define FUNCONF_USE_DEBUGPRINTF 0
 #define FUNCONF_USE_UARTPRINTF 1
 #define FUNCONF_UART_PRINTF_BAUD 115200
-#define GPIO_ADC_MUX_DELAY 1200
 #define horizontalButtons 8
 #define verticalButtons 8
 #define NUM_LEDS (horizontalButtons * verticalButtons)
@@ -23,3 +22,15 @@
 #define OLED_ENABLE_TEXT 1      // 1 = include font & text functions
 
 #endif
+
+/**
+ * Board Servo Pin Definitions:
+ * R0 = PC6
+ * R1 = PC7
+ * L0 = PC5
+ * L1 = PA1
+ */
+#define R0  GPIOv_from_PORT_PIN(GPIO_port_C, 6)
+#define R1  GPIOv_from_PORT_PIN(GPIO_port_C, 7)
+#define L0  GPIOv_from_PORT_PIN(GPIO_port_C, 5)
+#define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)

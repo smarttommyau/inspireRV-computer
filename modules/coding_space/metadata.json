@@ -1,0 +1,8 @@
+{
+  "name": "Coding Space",
+  "description": "Create and run InspireRV programs on the 8x8 matrix, with page navigation and EEPROM save/load.",
+  "type": "module",
+  "author": "eric15342335",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
+  "applicable_hardwares": {}
+}

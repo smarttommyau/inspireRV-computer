@@ -1,0 +1,8 @@
+{
+  "name": "Painting Space",
+  "description": "Paint on the Inspire Matrix 8x8 display with color selection, fill, brightness, and EEPROM save/load.",
+  "type": "module",
+  "author": "eric15342335",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
+  "applicable_hardwares": {}
+}

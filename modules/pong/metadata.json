@@ -1,0 +1,8 @@
+{
+  "name": "Pong",
+  "description": "Two-sided Pong played on the Inspire3D display.",
+  "type": "game",
+  "author": "smarttommyau",
+  "required_hardwares": ["Inspire3D-display", "Inspire3D-risc-v"],
+  "applicable_hardwares": {}
+}

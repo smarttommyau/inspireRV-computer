@@ -1,0 +1,8 @@
+{
+  "name": "Maze",
+  "description": "Navigate an Inspire3D maze using the device controls.",
+  "type": "game",
+  "author": "smarttommyau",
+  "required_hardwares": ["Inspire3D-display", "Inspire3D-risc-v"],
+  "applicable_hardwares": {}
+}

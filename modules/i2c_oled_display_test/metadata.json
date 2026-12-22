@@ -1,0 +1,8 @@
+{
+  "name": "I2C OLED Display Test",
+  "description": "Initialize an SH1106 OLED over I2C and render a Hello World message.",
+  "type": "tests",
+  "author": "smarttommyau",
+  "required_hardwares": ["SH1106"],
+  "applicable_hardwares": {}
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Color Selector",
+  "description": "Choose a color and preview it on the Inspire3D display.",
+  "type": "module",
+  "author": "smarttommyau",
+  "required_hardwares": ["Inspire3D-display", "Inspire3D-risc-v"],
+  "applicable_hardwares": {}
+}

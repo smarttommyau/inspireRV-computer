@@ -1,0 +1,8 @@
+{
+  "name": "Button Detection Test",
+  "description": "Inspect detected arrow and A/B/C/D controls.",
+  "type": "tests",
+  "author": "eric15342335",
+  "required_hardwares": ["Inspire3D-risc-v"],
+  "applicable_hardwares": {}
+}

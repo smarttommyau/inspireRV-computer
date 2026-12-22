@@ -1,0 +1,8 @@
+{
+  "name": "Servo Control with OLED Insights",
+  "description": "Control three servos and explore fixed-point neuron parameters with SH1106 OLED graphs.",
+  "type": "module",
+  "author": "smarttommyau",
+  "required_hardwares": ["InspireRV-computer", "Servo", "SH1106", "inspire-matrix-display"],
+  "applicable_hardwares": {}
+}

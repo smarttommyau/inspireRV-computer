@@ -1,0 +1,8 @@
+{
+  "name": "Servo Control",
+  "description": "Control three SG90 servos with the Inspire Matrix buttons and visualize positions on the LED matrix.",
+  "type": "module",
+  "author": "smarttommyau",
+  "required_hardwares": ["InspireRV-computer", "Servo", "inspire-matrix-display"],
+  "applicable_hardwares": {}
+}

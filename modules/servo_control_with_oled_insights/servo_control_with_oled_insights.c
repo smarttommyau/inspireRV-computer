@@ -7,7 +7,7 @@
 #include "funconfig.h"
 #include "ch32v003fun.h"
 #define WS2812BSIMPLE_IMPLEMENTATION
-#include "driver.h"
+#include "InspireRV-computer/driver.h"
 #include "servo_driver.h"
 #include "SH1106_oled_i2c.h"
 #include "matrix_display.h"

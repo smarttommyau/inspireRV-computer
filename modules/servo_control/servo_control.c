@@ -5,7 +5,7 @@
 #include "ch32v003fun.h"
 #include "ch32v003_GPIO_branchless.h"
 #define WS2812BSIMPLE_IMPLEMENTATION
-#include "driver.h"
+#include "InspireRV-computer/driver.h"
 #include "servo_driver.h"
 #include "colors.h"
 #include "matrix_display.h"

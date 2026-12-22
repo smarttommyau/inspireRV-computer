@@ -1,6 +1,6 @@
 #define CH32V003_I2C_IMPLEMENTATION // using i2c
 #include "ch32v003fun.h"
-#include "driver.h"
+#include "Inspire3D-risc-v/driver.h"
 #define INSPIRE3D_DISPLAY_COMMON_COLOR // using common colors
 #include "inspire3d_display.h"
 

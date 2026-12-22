@@ -13,3 +13,4 @@ This directory contains all hardware and emulator drivers for the InspireRV ecos
 - **Emulator Pages:** Each implemented hardware emulator owns its own `Emu/index.html`. Initialize each selected hardware emulator once so it opens that page once; an unimplemented emulator has no page until its backend exists.
 
 For step-by-step driver creation instructions, see [GUIDES.md](GUIDES.md).
+Start a new hardware driver by copying [template_driver/](template_driver/).

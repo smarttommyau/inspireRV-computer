@@ -9,7 +9,7 @@
 #endif
 #define WAIT_WS_CONNECT // emulator wait for ws connection
 #define CLOSE_WS_ON_CLOSE // close emulator when connection is closed
-#include "driver.h"
+#include "Inspire3D-risc-v/driver.h"
 #include "inspire3d_display.h"
 
 // NOTE: to support larger display some variables need to be changed to uint16_t

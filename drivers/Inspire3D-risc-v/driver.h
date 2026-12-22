@@ -1,4 +1,7 @@
 #pragma once
+#ifdef INSPIRE3D_RISCV_EMULATOR
+#include "Emu/driver.h"
+#else
 #include "funconfig.h"
 #include "ch32v003fun.h"
 #include "buttons.h"
@@ -125,3 +128,4 @@ void JOY_setseed_default(void){
 void JOY_setseed(uint16_t seed){
   rnval = seed;
 }
+#endif

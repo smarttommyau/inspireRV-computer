@@ -1,5 +1,5 @@
 MODULES := pong maze color_selector 3dpaint test_buttons_detection servo_control \
-	servo_control_with_oled_insights i2c_oled_display_test
+	servo_control_with_oled_insights i2c_oled_display_test pin_test
 EMULATOR_MODULES := pong maze color_selector 3dpaint test_buttons_detection
 MATRIX_TEMPLATE := ../template/inspire-matrix
 

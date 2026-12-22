@@ -20,6 +20,7 @@ a `README.md`. Firmware-integrated modules use the platform template's
 | `servo_control` | module | Three-channel InspireRV Matrix servo control |
 | `servo_control_with_oled_insights` | module | Servo control with SH1106 neuron visualizations |
 | `i2c_oled_display_test` | tests | SH1106 I2C display smoke test |
+| `pin_test` | module | Inspire Matrix GPIO pin test (read and write modes) |
 
 Build a firmware binary from a module directory with `make`, or build its host
 emulator with `make emulator`. Both can also be run through `make -C` from the
@@ -42,6 +43,7 @@ with an implemented emulator.
 control, and `i2c_oled_display_test` is a hardware-only SH1106 test. Neither
 currently has a host emulator target.
 
+Copy [template_module/](template_module/) to start a featureless module.
 Use the platform-specific starters under [the template directory](../template/)
 when creating firmware for Inspire Matrix or Inspire3D RISC-V hardware. See
 [GUIDES.md](GUIDES.md) for module authoring instructions.

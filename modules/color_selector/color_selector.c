@@ -4,7 +4,7 @@
 
 #include "ch32v003fun.h"
 #include <stdio.h>
-#include "driver.h"
+#include "Inspire3D-risc-v/driver.h"
 #include "inspire3d_display.h"
 
 /// coords to led index

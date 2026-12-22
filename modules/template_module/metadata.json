@@ -1,0 +1,8 @@
+{
+  "name": "New Module",
+  "description": "Describe what this module does.",
+  "type": "module",
+  "author": "",
+  "required_hardwares": [],
+  "applicable_hardwares": {}
+}

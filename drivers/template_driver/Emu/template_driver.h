@@ -1,0 +1,4 @@
+#ifndef TEMPLATE_DRIVER_EMU_H
+#define TEMPLATE_DRIVER_EMU_H
+
+#endif

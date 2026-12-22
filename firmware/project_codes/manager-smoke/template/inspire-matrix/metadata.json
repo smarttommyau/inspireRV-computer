@@ -1,0 +1,9 @@
+{
+  "name": "Inspire Matrix Firmware Template",
+  "description": "Inspire Matrix app picker with Painting Space and Coding Space firmware.",
+  "type": "template",
+  "author": "InspireRV project",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
+  "required_modules": ["painting_space", "coding_space"],
+  "applicable_hardwares": {}
+}

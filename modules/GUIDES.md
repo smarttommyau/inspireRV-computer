@@ -4,17 +4,29 @@
 
 ## Module contents
 
-Create `modules/<module_name>/` with:
+Start by copying [template_module/](template_module/), then rename it to
+`modules/<module_name>/`. The starter intentionally has no application
+behavior or hardware driver dependencies. Update `TARGET` in its `Makefile`,
+the source filename, metadata, and README.
+
+The module directory should contain:
 
 - A C source file whose basename matches the module directory.
 - `Makefile`; add `Makefile-emulator` for standalone host-emulated modules.
 - `metadata.json` for future Manager tool integration.
 - `README.md` describing purpose, hardware, and controls.
 
-Use the platform-specific starters under [template/](../template/) as a
-starting point. Keep hardware access in the existing driver APIs; do not copy
-driver implementations into modules. Platform configuration belongs in the
-firmware template when a module is integrated into one.
+For a module integrated into a larger firmware application, use the relevant
+platform starter under [template/](../template/) as well. Keep hardware access
+in existing driver APIs; do not copy driver implementations into modules.
+Platform configuration belongs in the firmware template when a module is
+integrated into one.
+
+Include drivers by family, for example
+`#include "Inspire3D-risc-v/driver.h"` or
+`#include "InspireRV-computer/driver.h"`; avoid the ambiguous
+`#include "driver.h"`. The Inspire3D host-emulator build selects its emulator
+implementation through the family driver header.
 
 For applications integrated into an existing firmware template, keep only
 the app-specific source in the module and use its `Makefile` to build the

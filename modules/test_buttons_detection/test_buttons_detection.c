@@ -1,7 +1,7 @@
 #define CH32V003_I2C_IMPLEMENTATION
 #include "ch32v003fun.h"
 #include <stdio.h>
-#include "driver.h"
+#include "Inspire3D-risc-v/driver.h"
 
 
 int main(void) {

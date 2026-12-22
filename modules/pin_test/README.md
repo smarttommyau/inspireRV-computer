@@ -8,3 +8,10 @@ A simple Inspire Matrix module to test microcontroller pins in **Read Mode** and
 - **Pin Navigation**: Use buttons to switch active pins.
 - **Mode Toggle**: Switch between Read and Write modes.
 - **Screen Display**: Displays the active pin number (e.g., PC7 as 37) and current state on the 8x8 LED matrix.
+
+
+## Some results:
+
+### InspireRv-computer
+A -> 40 D0
+B -> 41 D1

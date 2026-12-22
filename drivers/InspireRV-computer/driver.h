@@ -1,7 +1,7 @@
 #pragma once
-#include <ch32v003fun/ch32v003fun.h>
+#include "ch32v003fun.h"
 #include "funconfig.h"
-#include "../data/buttons.h"
+#include "../../data/buttons.h"
 #include "ch32v003_GPIO_branchless.h"
 
 #ifdef WS2812BSIMPLE_IMPLEMENTATION

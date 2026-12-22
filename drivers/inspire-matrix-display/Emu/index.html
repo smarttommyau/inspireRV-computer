@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- FIXME: draft -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inspire Matrix Emulator</title>
+    <style>
+        body { font-family: sans-serif; background: #20242b; color: #f4f4f4; }
+        #matrix { display: grid; grid-template-columns: repeat(8, 2.5rem); gap: .45rem; }
+        .pixel { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #080808; }
+        #status { margin: 1rem 0; }
+    </style>
+</head>
+<body>
+    <h1>Inspire Matrix Emulator</h1>
+    <p id="status">Connecting to emulator…</p>
+    <div id="matrix" aria-label="8 by 8 LED matrix"></div>
+    <script>
+        const pixels = Array.from({ length: 64 }, () => {
+            const pixel = document.createElement('div');
+            pixel.className = 'pixel';
+            document.querySelector('#matrix').append(pixel);
+            return pixel;
+        });
+        const status = document.querySelector('#status');
+        const socket = new WebSocket('ws://localhost:8001');
+        socket.binaryType = 'arraybuffer';
+        socket.addEventListener('open', () => { status.textContent = 'Connected'; });
+        socket.addEventListener('close', () => { status.textContent = 'Disconnected'; });
+        socket.addEventListener('error', () => { status.textContent = 'Emulator connection error'; });
+        socket.addEventListener('message', ({ data }) => {
+            const bytes = new Uint8Array(data);
+            if (bytes.length !== 64 * 3) return;
+            pixels.forEach((pixel, index) => {
+                const offset = index * 3;
+                pixel.style.backgroundColor =
+                    `rgb(${bytes[offset + 1]}, ${bytes[offset]}, ${bytes[offset + 2]})`;
+            });
+        });
+    </script>
+</body>
+</html>

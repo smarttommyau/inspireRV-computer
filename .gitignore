@@ -1,0 +1,14 @@
+# Firmware build outputs
+*.bin
+*.elf
+*.hex
+*.lst
+*.map
+*.o
+*.ld
+
+# Emulator executables
+*-emulator
+
+# IDE files
+.idea/

@@ -1,0 +1,8 @@
+{
+  "name": "Pin Test",
+  "description": "Test GPIO pins in Read mode and Write mode with button navigation and pin number display on the Inspire Matrix.",
+  "type": "tests",
+  "author": "smarttommyau",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
+  "applicable_hardwares": {}
+}

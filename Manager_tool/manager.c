@@ -17,6 +17,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 #include <unistd.h>
 
@@ -30,7 +31,8 @@ static name_list active_required_hardware;
 static name_list active_applied_hardware;
 
 static bool generate_project(const char *project_name, const char *template_name,
-    const char *module_csv, const char *hardware_csv, char *output_path, size_t output_size);
+    const char *module_csv, const char *hardware_csv, bool overwrite,
+    char *output_path, size_t output_size);
 
 void fail(const char *message) {
     if (manager_error[0] == '\0') {
@@ -705,7 +707,7 @@ static char *build_catalog(void) {
         manager_error[0] = '\0';
         string_buffer output;
         buffer_init(&output);
-        buffer_append(&output, "{");
+        buffer_append(&output, "{\"api_version\":2,");
         append_catalog_group(&output, "template", "templates");
         buffer_append(&output, ",");
         append_catalog_group(&output, "modules", "modules");
@@ -888,9 +890,11 @@ static void handle_client(int client) {
             char *template_name = form_value(body, "template");
             char *modules = form_value(body, "modules");
             char *hardware = form_value(body, "hardware");
+            char *overwrite_value = form_value(body, "overwrite");
             char generated_path[PATH_MAX];
             if (project && template_name && modules && hardware &&
                 generate_project(project, template_name, modules, hardware,
+                    overwrite_value && strcmp(overwrite_value, "true") == 0,
                     generated_path, sizeof(generated_path))) {
                 string_buffer response;
                 buffer_init(&response);
@@ -913,17 +917,22 @@ static void handle_client(int client) {
             free(template_name);
             free(modules);
             free(hardware);
+            free(overwrite_value);
         } else if (strcmp(method, "POST") == 0 && strcmp(path, "/api/build") == 0) {
             const char *body = request + header_length;
             char *project = form_value(body, "project");
-            char artifact_path[128];
+            char artifact_path[PATH_MAX];
+            char build_output[PROJECT_BUILD_OUTPUT_SIZE] = {0};
             char build_error[8192];
             if (project && build_generated_project(repository_root, project,
-                    artifact_path, sizeof(artifact_path), build_error, sizeof(build_error))) {
+                    artifact_path, sizeof(artifact_path), build_output,
+                    sizeof(build_output), build_error, sizeof(build_error))) {
                 string_buffer response;
                 buffer_init(&response);
                 buffer_append(&response, "{\"ok\":true,\"path\":");
                 append_json_string(&response, artifact_path);
+                buffer_append(&response, ",\"build_output\":");
+                append_json_string(&response, build_output);
                 buffer_append(&response, "}");
                 respond(client, 200, "application/json; charset=utf-8", response.data);
                 free(response.data);
@@ -933,6 +942,8 @@ static void handle_client(int client) {
                 buffer_append(&response, "{\"ok\":false,\"error\":");
                 append_json_string(&response, project
                     ? build_error : "Missing generated project name");
+                buffer_append(&response, ",\"build_output\":");
+                append_json_string(&response, build_output);
                 buffer_append(&response, "}");
                 respond(client, 400, "application/json; charset=utf-8", response.data);
                 free(response.data);
@@ -1008,15 +1019,26 @@ int main(int argc, char **argv) {
                 perror("accept");
                 continue;
             }
+            struct timeval receive_timeout = {.tv_sec = 5, .tv_usec = 0};
+            if (setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &receive_timeout,
+                    sizeof(receive_timeout)) != 0) {
+                perror("setsockopt(SO_RCVTIMEO)");
+                close(client);
+                continue;
+            }
             handle_client(client);
             close(client);
         }
     }
 static bool generate_project(const char *project_name, const char *template_name,
-    const char *module_csv, const char *hardware_csv, char *output_path, size_t output_size) {
+    const char *module_csv, const char *hardware_csv, bool overwrite,
+    char *output_path, size_t output_size) {
     manager_error[0] = '\0';
     char project_path[PATH_MAX] = {0};
+    char destination_path[PATH_MAX] = {0};
+    char backup_path[PATH_MAX] = {0};
     bool project_created = false;
+    bool destination_backed_up = false;
     bool no_template = strcmp(template_name, "none") == 0;
     if (!safe_name(project_name) || !safe_name(template_name)) {
         fail("Project and template names may contain only letters, numbers, underscores, and hyphens");
@@ -1081,19 +1103,66 @@ static bool generate_project(const char *project_name, const char *template_name
     char firmware_path[PATH_MAX], projects_path[PATH_MAX];
     if (!append_path(firmware_path, sizeof(firmware_path), repository_root, "firmware") ||
         !append_path(projects_path, sizeof(projects_path), firmware_path, "project_codes") ||
-        !append_path(project_path, sizeof(project_path), projects_path, project_name) ||
+        !append_path(destination_path, sizeof(destination_path), projects_path, project_name) ||
         !make_directories(projects_path)) {
         free(template_metadata);
         goto failed;
     }
-    if (mkdir(project_path, 0755) != 0) {
-        if (errno == EEXIST) {
+    struct stat destination_status;
+    bool destination_exists = lstat(destination_path, &destination_status) == 0;
+    if (!destination_exists && errno != ENOENT) {
+        snprintf(manager_error, sizeof(manager_error), "Cannot inspect project destination: %s",
+            strerror(errno));
+        free(template_metadata);
+        goto failed;
+    }
+    if (destination_exists && !overwrite) {
         snprintf(manager_error, sizeof(manager_error),
-            "Project already exists; choose a different name to avoid overwriting it");
-        } else {
-            snprintf(manager_error, sizeof(manager_error), "Cannot create project directory: %s",
-                strerror(errno));
-        }
+            "Project already exists. Enable 'Replace existing project' to overwrite it.");
+        free(template_metadata);
+        goto failed;
+    }
+    if (destination_exists && !S_ISDIR(destination_status.st_mode)) {
+        snprintf(manager_error, sizeof(manager_error),
+            "Existing project path is not a directory; refusing to replace it");
+        free(template_metadata);
+        goto failed;
+    }
+    int temp_written = snprintf(project_path, sizeof(project_path),
+        "%s/.%s.tmp.%ld", projects_path, project_name, (long)getpid());
+    int backup_written = snprintf(backup_path, sizeof(backup_path),
+        "%s/.%s.backup.%ld", projects_path, project_name, (long)getpid());
+    if (temp_written < 0 || (size_t)temp_written >= sizeof(project_path) ||
+        backup_written < 0 || (size_t)backup_written >= sizeof(backup_path)) {
+        fail("Temporary project path is too long");
+        free(template_metadata);
+        goto failed;
+    }
+    if (lstat(project_path, &destination_status) == 0) {
+        fail("A temporary project path already exists; remove it before retrying");
+        free(template_metadata);
+        goto failed;
+    }
+    if (errno != ENOENT) {
+        snprintf(manager_error, sizeof(manager_error), "Cannot inspect temporary project path: %s",
+            strerror(errno));
+        free(template_metadata);
+        goto failed;
+    }
+    if (lstat(backup_path, &destination_status) == 0) {
+        fail("A temporary project backup already exists; remove it before retrying");
+        free(template_metadata);
+        goto failed;
+    }
+    if (errno != ENOENT) {
+        snprintf(manager_error, sizeof(manager_error), "Cannot inspect temporary backup path: %s",
+            strerror(errno));
+        free(template_metadata);
+        goto failed;
+    }
+    if (mkdir(project_path, 0755) != 0) {
+        snprintf(manager_error, sizeof(manager_error), "Cannot create temporary project directory: %s",
+            strerror(errno));
         free(template_metadata);
         goto failed;
     }
@@ -1103,6 +1172,7 @@ static bool generate_project(const char *project_name, const char *template_name
     active_required_hardware = hardware;
     render_context context = {
         .template_name = "",
+        .name = "",
         .modules = &active_modules,
         .required_hardware = &active_required_hardware,
         .applied_hardware = &active_applied_hardware
@@ -1199,7 +1269,45 @@ static bool generate_project(const char *project_name, const char *template_name
         fail("Generated project path is too long");
         goto failed;
     }
-    strcpy(output_path, project_path);
+    if (destination_exists) {
+        if (rename(destination_path, backup_path) != 0) {
+            snprintf(manager_error, sizeof(manager_error), "Cannot back up existing project: %s",
+                strerror(errno));
+            goto failed;
+        }
+        destination_backed_up = true;
+    }
+    if (rename(project_path, destination_path) != 0) {
+        int saved_errno = errno;
+        if (destination_backed_up) {
+            if (rename(backup_path, destination_path) != 0) {
+                snprintf(manager_error, sizeof(manager_error),
+                    "Cannot install replacement project (%s) or restore previous project (%s)",
+                    strerror(saved_errno), strerror(errno));
+                destination_backed_up = false;
+            } else {
+                destination_backed_up = false;
+                snprintf(manager_error, sizeof(manager_error),
+                    "Cannot install generated project: %s; previous project was restored",
+                    strerror(saved_errno));
+            }
+        } else {
+            snprintf(manager_error, sizeof(manager_error), "Cannot install generated project: %s",
+                strerror(saved_errno));
+        }
+        goto failed;
+    }
+    project_created = false;
+    if (destination_backed_up) {
+        if (!remove_tree(backup_path)) {
+            snprintf(manager_error, sizeof(manager_error),
+                "Project was replaced, but the previous project backup could not be removed: %.700s",
+                backup_path);
+            goto failed;
+        }
+        destination_backed_up = false;
+    }
+    strcpy(output_path, destination_path);
     list_free(&modules);
     list_free(&hardware);
     list_free(&optional_allowed);
@@ -1215,6 +1323,11 @@ failed:
         snprintf(original_error, sizeof(original_error), "%.400s", manager_error);
         snprintf(manager_error, sizeof(manager_error),
             "%.400s; failed to remove partial project at %.500s", original_error, project_path);
+    }
+    if (destination_backed_up) {
+        snprintf(manager_error, sizeof(manager_error),
+            "%.400s; previous project backup remains at %.500s",
+            manager_error[0] ? manager_error : "Project generation failed", backup_path);
     }
     list_free(&modules);
     list_free(&hardware);

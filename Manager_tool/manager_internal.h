@@ -7,6 +7,7 @@
 
 #define MAX_ITEMS 128
 #define MAX_NAME 128
+#define BUILD_LOG_LIMIT 6000
 
 typedef struct {
     char *data;

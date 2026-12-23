@@ -10,12 +10,14 @@ make -C Manager_tool
 Open the printed `http://127.0.0.1:8765/` address. Stop the local server with
 Ctrl+C. The server binds to loopback only; it is not exposed to the LAN.
 
-The UI reads template/module metadata and generates a new project under
-`firmware/project_codes/<project-name>/`. It refuses to overwrite an existing
-project. The output preserves repository-relative paths, includes selected
-module sources and declared required drivers, and renders every text file in
-the selected template directory. Files ending in `.in` are written without
-that suffix.
+The UI reads template/module metadata and generates a project under
+`firmware/project_codes/<project-name>/`. Existing projects are preserved
+unless **Replace existing project with this name** is checked and confirmed.
+Replacement is staged; if generation fails, the previous project is restored.
+The output preserves repository-relative paths, includes selected module
+sources and declared required drivers, and renders every text file in the
+selected template directory. Files ending in `.in` are written without that
+suffix.
 
 Template and module authors are shown from their metadata. Module eligibility
 is derived from hardware metadata: a module appears when every item in its
@@ -29,18 +31,22 @@ as `required_modules` are built as part of the template and are not separate
 top-level build targets.
 
 After generating a project in the browser, choose **Build generated project**
-to run its Makefile. On success, the selected template's `template.bin` is
-atomically copied to `firmware/build/output.bin`. This is the image for the
-selected template; standalone module images remain separate. A failed build
-does not replace a previously successful `output.bin`.
+to run its Makefile. On success, the project's firmware image is atomically
+copied to `firmware/build/<project-name>/output.hex`. For template projects
+this is `template.hex`; for No template projects it is the selected module's
+Intel HEX image. A failed build does not replace a previously successful
+output for that project.
+Expand **Make build output** below the status message to inspect the captured
+Make stdout and stderr. It is expanded automatically when the build fails and
+can also be opened after a successful build. Output is capped at roughly 6 KB;
+truncated logs are marked.
 
 The **No template** option creates a module-only firmware project. Select
 exactly one module with its own firmware target and `main` function; modules
 that are components of a template, such as Painting Space and Coding Space,
-are not offered. The manager copies the module and its required drivers into
-the generated project, and the browser build action publishes that module's
-firmware image to the same `firmware/build/output.bin` path. This mode does not
-include or build a template.
+are not included. The Inspire Matrix color globals are defined by standalone
+module builds that use them; template builds continue to use the globals
+provided by the template.
 
 The manager currently requires a POSIX environment (Linux or WSL) with a C
 compiler and Make. Firmware builds use the CH32V003 RISC-V toolchain configured
@@ -51,6 +57,35 @@ and coordinates project generation, `template_engine.c` expands template
 directives, and `project_builder.c` builds a generated project and publishes
 its firmware image. Shared types and helper declarations are in
 `manager_internal.h`.
+
+## Automated Project Generation & Code Inclusion Mechanism
+
+When generating a project with a template (such as `inspire-matrix` or `inspire3d-risc-v`), the manager performs the following automated steps:
+
+1. **Validation & Resolution**:
+   - Validates that the selected modules are applicable to the chosen template based on `metadata.json` hardware requirements.
+   - Enforces a maximum limit of **9 modules** (validated via C preprocessor `#if SELECTED_MODULE_COUNT > 9` `#error` in `selected_modules.h`) corresponding to the 9 hardware selection buttons.
+
+2. **Template Rendering (`template_engine.c`)**:
+   - **`selected_modules.h.in`**: Automatically generates `SELECTED_MODULE_COUNT`, module index enums (`selected_module_index_e`), and feature defines (`#define MODULE_HAS_<module_name>`) for every selected module.
+   - **`selected_modules.mk.in`**: Automatically generates the build-system inclusion directives using `module_for(i)`:
+     ```make
+     {{ module_for(i) {
+     ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/{{ module_get(i) }}.c
+     }}}
+     ```
+     This automatically compiles all selected module source files into the final template firmware binary.
+   - **`template.c`**: Automatically generates forward declarations and the dispatch router using `module_for(i)`:
+     ```c
+     {{ module_for(i) {
+     void {{ module_get(i) }}_routine(void);
+     }}}
+     ```
+     This routes user button presses on the hardware (matrix buttons or arrow/ABCD keys) directly to the corresponding selected module routine.
+
+3. **Standalone vs. Template Module Mode (`FIRMWARE_BUILD_AS_MODULE`)**:
+   - **Standalone Mode (`template = none`)**: `FIRMWARE_BUILD_AS_MODULE` is not defined. The module's `main()` function executes normally, initializing hardware and running standalone.
+   - **Template Mode**: `FIRMWARE_BUILD_AS_MODULE` is defined (via `selected_modules.h` and Makefile `EXTRA_CFLAGS`). The module's `main()` is wrapped with `#ifndef FIRMWARE_BUILD_AS_MODULE` so it is disabled, avoiding duplicate symbol collisions with the template's `main()`. Instead, the module exposes its `<module_name>_routine()` which is invoked by the template's module selector.
 
 ## Template expansion
 
@@ -66,7 +101,8 @@ selected template directory:
   `i` may be a numeric index or the active loop variable; invalid indices stop
   generation with an error.
 - `{{ module_name::(i) }}` returns the name at index `i`.
-- `{{ module_name::main }}`, `{{ module_name::headers }}`, and
+- `{{ module_name::main }}` include the main code, by default the `main()` function, from a selected module. We auto convert them into a function with the name `<module_name>_main()` to avoid duplicate symbol collisions when building multiple modules into a single template firmware binary. And then we call it directly from the template's module selector.
+- `{{ module_name::headers }}`, and
   `{{ module_name::function_name }}` insert source from a selected module.
 - `{{ module_for(i) { ... } }}` iterates selected modules. The loop body is
   recursively expanded and `{{ module_name }}` is the current module.
@@ -77,8 +113,3 @@ selected template directory:
 - `{{ hardware_apply::for(i) { ... } }}` iterates optional applied hardware;
   `{{ hardware_apply::forall(i) { ... } }}` iterates required and optional
   hardware together.
-
-For generic module names in these examples, replace `module_name` and
-`hardware_name` with the actual metadata directory names. Hardware support is
-declared through `applicable_hardwares`; the browser UI does not offer a
-separate optional-hardware selection.

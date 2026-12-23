@@ -30,7 +30,7 @@ static bool ensure_directory(const char *path, char *error, size_t error_size) {
     return true;
 }
 
-static bool find_template_image(const char *project_path, char *image_path,
+static bool find_template_hex(const char *project_path, char *image_path,
     size_t image_path_size, char *error, size_t error_size) {
     char template_root[PATH_MAX];
     if (!append_path(template_root, sizeof(template_root), project_path, "template")) {
@@ -54,7 +54,7 @@ static bool find_template_image(const char *project_path, char *image_path,
         if (!append_path(template_directory, sizeof(template_directory),
                 template_root, entry->d_name) ||
             lstat(template_directory, &status) != 0 || !S_ISDIR(status.st_mode) ||
-            !append_path(candidate, sizeof(candidate), template_directory, "template.bin") ||
+            !append_path(candidate, sizeof(candidate), template_directory, "template.hex") ||
             lstat(candidate, &status) != 0 || !S_ISREG(status.st_mode)) continue;
         if (++image_count == 1) {
             if (strlen(candidate) >= image_path_size) {
@@ -71,14 +71,14 @@ static bool find_template_image(const char *project_path, char *image_path,
     }
     if (image_count != 1) {
         snprintf(error, error_size, image_count
-            ? "Generated project has multiple template.bin images"
-            : "Build completed but no template.bin image was produced");
+            ? "Generated project has multiple template.hex images"
+            : "Build completed but no template.hex image was produced");
         return false;
     }
     return true;
 }
 
-static bool find_module_image(const char *project_path, char *image_path,
+static bool find_module_hex(const char *project_path, char *image_path,
     size_t image_path_size, char *error, size_t error_size) {
     char makefile_path[PATH_MAX];
     if (!append_path(makefile_path, sizeof(makefile_path), project_path, "Makefile")) {
@@ -115,7 +115,7 @@ static bool find_module_image(const char *project_path, char *image_path,
     }
     char modules_root[PATH_MAX], module_directory[PATH_MAX], filename[MAX_NAME + 5];
     struct stat status;
-    int length = snprintf(filename, sizeof(filename), "%s.bin", module_name);
+    int length = snprintf(filename, sizeof(filename), "%s.hex", module_name);
     if (length < 0 || (size_t)length >= sizeof(filename) ||
         !append_path(modules_root, sizeof(modules_root), project_path, "modules") ||
         !append_path(module_directory, sizeof(module_directory), modules_root, module_name) ||
@@ -127,7 +127,30 @@ static bool find_module_image(const char *project_path, char *image_path,
     return true;
 }
 
-static bool run_make(const char *project_path, char *error, size_t error_size) {
+static bool read_make_output(FILE *log, char *output, size_t output_size) {
+    if (!output || output_size == 0) return false;
+    output[0] = '\0';
+    if (fflush(log) != 0 || fseek(log, 0, SEEK_SET) != 0) return false;
+    size_t limit = output_size - 1;
+    if (limit > BUILD_LOG_LIMIT) limit = BUILD_LOG_LIMIT;
+    size_t length = fread(output, 1, limit, log);
+    if (ferror(log)) return false;
+    output[length] = '\0';
+    if (length == limit && !feof(log)) {
+        static const char truncated[] = "\n[build output truncated]";
+        size_t marker_length = sizeof(truncated) - 1;
+        if (output_size > marker_length + 1) {
+            size_t start = length + marker_length < output_size
+                ? length : output_size - marker_length - 1;
+            memcpy(output + start, truncated, marker_length + 1);
+        }
+    }
+    return true;
+}
+
+static bool run_make(const char *project_path, char *output, size_t output_size,
+    char *error, size_t error_size) {
+    if (output && output_size > 0) output[0] = '\0';
     FILE *log = tmpfile();
     if (!log) {
         snprintf(error, error_size, "Cannot create temporary build log: %.150s", strerror(errno));
@@ -156,27 +179,20 @@ static bool run_make(const char *project_path, char *error, size_t error_size) {
         fclose(log);
         return false;
     }
-    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
-        fclose(log);
-        return true;
+    bool output_read = read_make_output(log, output, output_size);
+    bool log_closed = fclose(log) == 0;
+    if (!output_read || !log_closed) {
+        snprintf(error, error_size, "Cannot read the Make build output log");
+        return false;
     }
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) return true;
 
-    char output[BUILD_LOG_LIMIT + 1];
-    size_t output_length = 0;
-    if (fflush(log) == 0 && fseek(log, 0, SEEK_SET) == 0) {
-        output_length = fread(output, 1, BUILD_LOG_LIMIT, log);
-    }
-    output[output_length] = '\0';
-    fclose(log);
     if (WIFEXITED(status)) {
-        snprintf(error, error_size, "make failed with exit code %d%s%.6000s",
-            WEXITSTATUS(status), output_length ? ":\n" : "", output);
+        snprintf(error, error_size, "make failed with exit code %d", WEXITSTATUS(status));
     } else if (WIFSIGNALED(status)) {
-        snprintf(error, error_size, "make was terminated by signal %d%s%.6000s",
-            WTERMSIG(status), output_length ? ":\n" : "", output);
+        snprintf(error, error_size, "make was terminated by signal %d", WTERMSIG(status));
     } else {
-        snprintf(error, error_size, "make did not complete successfully%s%.6000s",
-            output_length ? ":\n" : "", output);
+        snprintf(error, error_size, "make did not complete successfully");
     }
     return false;
 }
@@ -215,25 +231,35 @@ static bool copy_to_temporary(const char *source_path, const char *temporary_pat
 }
 
 bool build_generated_project(const char *root, const char *project_name,
-    char *artifact_path, size_t artifact_path_size, char *error, size_t error_size) {
+    char *artifact_path, size_t artifact_path_size, char *build_output,
+    size_t build_output_size, char *error, size_t error_size) {
+    if (!build_output || build_output_size == 0) {
+        snprintf(error, error_size, "Build output message buffer is unavailable");
+        return false;
+    }
+    if (build_output && build_output_size > 0) build_output[0] = '\0';
     if (!safe_name(project_name)) {
         snprintf(error, error_size, "Invalid project name");
         return false;
     }
-    if (artifact_path_size <= strlen("firmware/build/output.bin")) {
+    int artifact_length = snprintf(artifact_path, artifact_path_size,
+        "firmware/build/%s/output.hex", project_name);
+    if (artifact_length < 0 || (size_t)artifact_length >= artifact_path_size) {
         snprintf(error, error_size, "Build output path buffer is too small");
         return false;
     }
 
     char firmware_path[PATH_MAX], projects_path[PATH_MAX], project_path[PATH_MAX];
-    char project_makefile[PATH_MAX], build_path[PATH_MAX], output_path[PATH_MAX];
+    char project_makefile[PATH_MAX], build_root[PATH_MAX], build_path[PATH_MAX];
+    char output_path[PATH_MAX];
     char temporary_path[PATH_MAX];
     if (!append_path(firmware_path, sizeof(firmware_path), root, "firmware") ||
         !append_path(projects_path, sizeof(projects_path), firmware_path, "project_codes") ||
         !append_path(project_path, sizeof(project_path), projects_path, project_name) ||
         !append_path(project_makefile, sizeof(project_makefile), project_path, "Makefile") ||
-        !append_path(build_path, sizeof(build_path), firmware_path, "build") ||
-        !append_path(output_path, sizeof(output_path), build_path, "output.bin")) {
+        !append_path(build_root, sizeof(build_root), firmware_path, "build") ||
+        !append_path(build_path, sizeof(build_path), build_root, project_name) ||
+        !append_path(output_path, sizeof(output_path), build_path, "output.hex")) {
         snprintf(error, error_size, "Generated project or build path is too long");
         return false;
     }
@@ -243,8 +269,9 @@ bool build_generated_project(const char *root, const char *project_name,
         snprintf(error, error_size, "Generated project or its Makefile does not exist");
         return false;
     }
-    if (!ensure_directory(build_path, error, error_size) ||
-        !run_make(project_path, error, error_size)) return false;
+    if (!ensure_directory(build_root, error, error_size) ||
+        !ensure_directory(build_path, error, error_size) ||
+        !run_make(project_path, build_output, build_output_size, error, error_size)) return false;
 
     char template_root[PATH_MAX], image_path[PATH_MAX];
     if (!append_path(template_root, sizeof(template_root), project_path, "template")) {
@@ -254,8 +281,8 @@ bool build_generated_project(const char *root, const char *project_name,
     bool has_template = lstat(template_root, &status) == 0;
     if ((!has_template && errno != ENOENT) ||
         !(has_template
-            ? find_template_image(project_path, image_path, sizeof(image_path), error, error_size)
-            : find_module_image(project_path, image_path, sizeof(image_path), error, error_size))) {
+            ? find_template_hex(project_path, image_path, sizeof(image_path), error, error_size)
+            : find_module_hex(project_path, image_path, sizeof(image_path), error, error_size))) {
         return false;
     }
     int written = snprintf(temporary_path, sizeof(temporary_path),
@@ -272,6 +299,5 @@ bool build_generated_project(const char *root, const char *project_name,
             strerror(saved_errno));
         return false;
     }
-    strcpy(artifact_path, "firmware/build/output.bin");
     return true;
 }

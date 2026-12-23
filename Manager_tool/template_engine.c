@@ -149,6 +149,7 @@ static char *render_module_code(const char *module_name, const char *member) {
         while ((entry = readdir(dir)) != NULL) {
             size_t length = strlen(entry->d_name);
             if (length > 2 && strcmp(entry->d_name + length - 2, ".h") == 0) {
+                if (strcmp(entry->d_name, "funconfig.h") == 0) continue;
                 char include[PATH_MAX];
                 snprintf(include, sizeof(include), "#include \"../../modules/%s/%s\"\n",
                     module_name, entry->d_name);
@@ -162,6 +163,23 @@ static char *render_module_code(const char *module_name, const char *member) {
     if (!source) return NULL;
     char *function = extract_function(source, strcmp(member, "main") == 0 ? "main" : member);
     free(source);
+    if (!function) return NULL;
+
+    if (strcmp(member, "main") == 0) {
+        string_buffer sb;
+        buffer_init(&sb);
+        const char *cursor = function;
+        const char *pos;
+        while ((pos = strstr(cursor, "main")) != NULL) {
+            buffer_append_n(&sb, cursor, (size_t)(pos - cursor));
+            buffer_append(&sb, module_name);
+            buffer_append(&sb, "_main");
+            cursor = pos + 4;
+        }
+        buffer_append(&sb, cursor);
+        free(function);
+        function = buffer_take(&sb);
+    }
     return function;
 }
 
@@ -217,7 +235,7 @@ static bool parse_loop_header(const char *header, const char *prefix,
     char *variable, size_t variable_size) {
     size_t prefix_length = strlen(prefix);
     size_t length = strlen(header);
-    if (length < prefix_length + 2 || strncmp(header, prefix, prefix_length) != 0 ||
+    if (length < prefix_length + 1 || strncmp(header, prefix, prefix_length) != 0 ||
         header[length - 1] != ')') return false;
     size_t variable_length = length - prefix_length - 1;
     if (variable_length >= variable_size) return false;
@@ -421,9 +439,28 @@ static char *render_segment(const char *input, const render_context *context, si
                 replacement = strdup(context->applied_hardware->names[index]);
             } else if (module_delimiter) {
                 *module_delimiter = '\0';
+                trim(header);
                 const char *member = module_delimiter + 2;
-                const char *module_name = strcmp(header, "module_name") == 0
-                    ? context->name : header;
+                trim((char *)member);
+                const char *resolved_module_name = header;
+                if (strncmp(header, "module_get(", 11) == 0) {
+                    const char *start = strchr(header, '(');
+                    const char *end = strrchr(header, ')');
+                    if (start && end && end > start + 1) {
+                        char index_text[64];
+                        size_t len = (size_t)(end - start - 1);
+                        memcpy(index_text, start + 1, len);
+                        index_text[len] = '\0';
+                        trim(index_text);
+                        size_t index = 0;
+                        if (evaluate_index(index_text, context, &index) &&
+                            context->modules && index < context->modules->count) {
+                            resolved_module_name = context->modules->names[index];
+                        }
+                    }
+                } else if (strcmp(header, "module_name") == 0) {
+                    resolved_module_name = context->name;
+                }
                 if (strncmp(member, "(", 1) == 0 && member[strlen(member) - 1] == ')') {
                     char index_text[64];
                     size_t length = strlen(member) - 2;
@@ -444,7 +481,7 @@ static char *render_segment(const char *input, const render_context *context, si
                     }
                     replacement = strdup(context->modules->names[index]);
                 } else {
-                    replacement = render_module_code(module_name, member);
+                    replacement = render_module_code(resolved_module_name, member);
                 }
             } else {
                 replacement = render_variable(header, context);

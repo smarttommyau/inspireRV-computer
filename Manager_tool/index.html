@@ -22,16 +22,18 @@
     #result.error { background: #c33; color: white; }
     #result.success { background: #286b39; color: white; }
     .warning { border-left: 4px solid #d99b18; padding-left: .75rem; }
+    #build-output { max-height: 32rem; overflow: auto; padding: .75rem; background: #7772; }
   </style>
 </head>
 <body>
   <h1>InspireRV Firmware Manager</h1>
   <p class="muted">Generate a self-contained firmware project under <code>firmware/project_codes/</code>.</p>
-  <p id="build-info" class="warning">Selected standalone modules build as separate binaries. The selected template image is copied to <code>firmware/build/output.bin</code>.</p>
+  <p id="build-info" class="warning">Selected standalone modules build as separate binaries. The selected template image is copied to <code>firmware/build/&lt;project-name&gt;/output.hex</code>.</p>
 
   <form id="generator">
     <label for="project">Project name</label>
     <input id="project" name="project" type="text" value="new_firmware" pattern="[A-Za-z0-9_\x2d]+" required>
+    <label><input id="overwrite" type="checkbox"> Replace existing project with this name</label>
 
     <fieldset>
       <legend>Firmware template</legend>
@@ -49,6 +51,10 @@
     <button id="build-project" type="button" hidden>Build generated project</button>
   </form>
   <p id="result" role="status" aria-live="polite"></p>
+  <details id="build-details" hidden>
+    <summary>Make build output</summary>
+    <pre id="build-output"></pre>
+  </details>
 
   <script>
     const form = document.querySelector("#generator");
@@ -58,8 +64,16 @@
     const buildInfo = document.querySelector("#build-info");
     const result = document.querySelector("#result");
     const buildButton = document.querySelector("#build-project");
+    const buildDetails = document.querySelector("#build-details");
+    const buildOutput = document.querySelector("#build-output");
     let catalog;
     let generatedProject = "";
+
+    function showBuildOutput(output, open = false) {
+      buildOutput.textContent = output || "Make completed without producing output.";
+      buildDetails.hidden = !output;
+      buildDetails.open = open;
+    }
 
     function checkedModules() {
       return [...moduleBox.querySelectorAll("input:checked")].map(input => input.value);
@@ -116,7 +130,7 @@
         templateInfo.textContent =
           "Build one module directly as the firmware project. Modules without a firmware target are unavailable.";
         buildInfo.textContent =
-          "Choose exactly one firmware-capable module. Its firmware image will be copied to firmware/build/output.bin.";
+          "Choose exactly one firmware-capable module. Its Intel HEX image will be copied to firmware/build/<project-name>/output.hex.";
         renderModules();
         return;
       }
@@ -124,7 +138,7 @@
         item.author || "Not specified"
       }. Required drivers: ${item.required_hardwares.join(", ") || "none"}.`;
       buildInfo.textContent =
-        "Selected standalone modules build as separate binaries. The selected template image is copied to firmware/build/output.bin.";
+        "Selected standalone modules build as separate binaries. The template Intel HEX image is copied to firmware/build/<project-name>/output.hex.";
       renderModules();
     }
 
@@ -132,6 +146,12 @@
       const response = await fetch("/api/catalog");
       if (!response.ok) throw new Error(await response.text());
       catalog = await response.json();
+      if (catalog.api_version !== 2) {
+        throw new Error(
+          "The Manager server is outdated. Restart Manager_tool from the repository root, " +
+          "then reload this page."
+        );
+      }
       if (!catalog.modules.every(item => typeof item.firmware_project === "boolean")) {
         throw new Error(
           "The Manager server is outdated and cannot identify firmware-project modules. " +
@@ -157,11 +177,20 @@
       event.preventDefault();
       generatedProject = "";
       buildButton.hidden = true;
+      showBuildOutput("");
       result.className = "";
       result.textContent = "Generating project…";
       const body = new URLSearchParams(new FormData(form));
       body.set("modules", checkedModules().join(","));
       body.set("hardware", "");
+      const overwrite = document.querySelector("#overwrite").checked;
+      body.set("overwrite", overwrite ? "true" : "false");
+      if (overwrite && !confirm(
+        `Replace the generated project "${body.get("project")}" and all of its contents if it exists?`
+      )) {
+        result.textContent = "Generation cancelled.";
+        return;
+      }
       try {
         const response = await fetch("/api/generate", { method: "POST", body });
         const payload = await response.json();
@@ -169,7 +198,8 @@
         generatedProject = body.get("project");
         result.className = "success";
         buildButton.hidden = false;
-        result.textContent = `Generated: ${payload.path}\nBuild it now to create firmware/build/output.bin.`;
+        result.textContent =
+          `Generated: ${payload.path}\nBuild it now to create firmware/build/${generatedProject}/output.hex.`;
       } catch (error) {
         result.className = "error";
         result.textContent = error.message;
@@ -179,13 +209,19 @@
     buildButton.addEventListener("click", async () => {
       if (!generatedProject) return;
       buildButton.disabled = true;
+      showBuildOutput("");
       result.className = "";
       result.textContent = "Building generated project…";
       try {
         const body = new URLSearchParams({ project: generatedProject });
         const response = await fetch("/api/build", { method: "POST", body });
         const payload = await response.json();
-        if (!response.ok || !payload.ok) throw new Error(payload.error || "Build failed");
+        showBuildOutput(payload.build_output, !response.ok || !payload.ok);
+        if (!response.ok || !payload.ok) {
+          result.className = "error";
+          result.textContent = payload.error || "Build failed";
+          return;
+        }
         result.className = "success";
         result.textContent = `Build complete: ${payload.path}`;
       } catch (error) {

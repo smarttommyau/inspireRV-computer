@@ -58,7 +58,6 @@ typedef enum
 
 void i2c_init();
 void i2c_setup();
-static inline uint32_t i2c_chk_evt(uint32_t event_mask);
 i2c_result_e i2c_write( uint16_t devAddr,
 						uint16_t regAddr,
 						i2c_regAddr_bytes_e regAddrBytes,
@@ -74,6 +73,8 @@ i2c_result_e i2c_write_pages(uint16_t devAddr, uint16_t regAddr, i2c_regAddr_byt
 i2c_result_e i2c_read_pages(uint16_t devAddr, uint16_t regAddr, i2c_regAddr_bytes_e regAddrBytes, uint8_t *data, uint16_t sz);
 
 #ifdef CH32V003_I2C_IMPLEMENTATION
+
+static inline uint32_t i2c_chk_evt(uint32_t event_mask);
 
 #ifdef I2C_MODE_IRQ
 	volatile uint8_t *i2c_data_ptr;

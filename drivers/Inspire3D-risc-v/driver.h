@@ -14,28 +14,28 @@
 #endif
 
 
-void MY_I2C_init(){
+static inline void MY_I2C_init(void){
     i2c_init();
     i2c_scan();
 }
 #define EEPROM_ADDR 0x51 // obtained from i2c_scan()
 
-i2c_result_e EEPROM_write(uint16_t regAddr, uint8_t *data, uint16_t sz){
+static inline i2c_result_e EEPROM_write(uint16_t regAddr, uint8_t *data, uint16_t sz){
     printf("EEPROM write\n");   
     return i2c_write_pages(EEPROM_ADDR, regAddr, I2C_REGADDR_2B, data, sz);
 }
 // for saving flash space
-void void_EEPROM_write(uint16_t regAddr, uint8_t *data, uint16_t sz){
+static inline void void_EEPROM_write(uint16_t regAddr, uint8_t *data, uint16_t sz){
     // printf("EEPROM write\n");   
     i2c_write_pages(EEPROM_ADDR, regAddr, I2C_REGADDR_2B, data, sz);
 }
 
-i2c_result_e EEPROM_read(uint16_t regAddr, uint8_t *data, uint16_t sz){
+static inline i2c_result_e EEPROM_read(uint16_t regAddr, uint8_t *data, uint16_t sz){
     printf("EEPROM read\n");
     return i2c_read_pages(EEPROM_ADDR, regAddr, I2C_REGADDR_2B, data, sz);
 }
 // for saving flash space
-void void_EEPROM_read(uint16_t regAddr, uint8_t *data, uint16_t sz){
+static inline void void_EEPROM_read(uint16_t regAddr, uint8_t *data, uint16_t sz){
     printf("EEPROM read\n");
     i2c_read_pages(EEPROM_ADDR, regAddr, I2C_REGADDR_2B, data, sz);
 }
@@ -51,12 +51,12 @@ typedef enum {
 } ARROW_KEY;
 
 // read value for detection
-uint16_t arrow_key_read_ADC(void){
+static inline uint16_t arrow_key_read_ADC(void){
     // Uses Pin: 14 PC4 sw1 
     return GPIO_analogRead(GPIO_Ain2_C4);
 }
 
-ARROW_KEY arrow_key_down(uint16_t adc_reading){
+static inline ARROW_KEY arrow_key_down(uint16_t adc_reading){
     if(adc_reading >= ARROW_DOWN_L && adc_reading <= ARROW_DOWN_U){
         return ARROW_DOWN;
     } else if(adc_reading >= ARROW_RIGHT_L && adc_reading <= ARROW_RIGHT_U){
@@ -69,7 +69,7 @@ ARROW_KEY arrow_key_down(uint16_t adc_reading){
     return ARROW_NOT_FOUND;
 }
 
-bool arrow_key_pressed(uint16_t adc_reading, ARROW_KEY detect_key){
+static inline bool arrow_key_pressed(uint16_t adc_reading, ARROW_KEY detect_key){
     return (arrow_key_down(adc_reading) == detect_key);
 }
 
@@ -88,17 +88,17 @@ typedef enum {
 
 // Turn i2c mode on when using with inspire3d_display
 // And when the value is wrong
-uint16_t abcd_key_read_ADC(void){
+static inline uint16_t abcd_key_read_ADC(void){
     // Uses Pin: 19 PD2 sw2
     return GPIO_analogRead(GPIO_Ain3_D2);
 }
 
-uint16_t abcd_key_read_ADC_D3(void){
+static inline uint16_t abcd_key_read_ADC_D3(void){
     // Uses Pin: D3 , also contains info
     return GPIO_analogRead(GPIO_Ain4_D3);
 }
 
-ABCD_KEY abcd_key_down(uint16_t adc_reading){
+static inline ABCD_KEY abcd_key_down(uint16_t adc_reading){
     if(adc_reading >= ABCD_D_U && adc_reading <= ABCD_D_L){
         return ABCD_D;
     } else if(adc_reading >= ABCD_C_L && adc_reading <= ABCD_C_U){
@@ -111,21 +111,21 @@ ABCD_KEY abcd_key_down(uint16_t adc_reading){
     return ABCD_NOT_FOUND;
 }
 
-bool abcd_key_pressed(uint16_t adc_reading, ABCD_KEY detect_key) {
+static inline bool abcd_key_pressed(uint16_t adc_reading, ABCD_KEY detect_key) {
     return (abcd_key_down(adc_reading) == detect_key);
 }
 
-uint16_t rnval;
-uint16_t JOY_random(void) {
+static uint16_t rnval;
+static inline uint16_t JOY_random(void) {
   rnval = (rnval >> 0x01) ^ (-(rnval & 0x01) & 0xB400);
   return rnval;
 }
 
-void JOY_setseed_default(void){
+static inline void JOY_setseed_default(void){
   rnval = 0x1234;
 }
 
-void JOY_setseed(uint16_t seed){
+static inline void JOY_setseed(uint16_t seed){
   rnval = seed;
 }
 #endif

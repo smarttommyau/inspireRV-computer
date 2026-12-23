@@ -1,19 +1,27 @@
 # Firmware Templates
 
-> **FIXME: draft**
+Templates are platform-specific firmware entry points, build rules, and
+metadata used by the Firmware Manager.
 
-Platform-specific firmware starters live here. Each subdirectory contains a
-`template.c` source template and `metadata.json` describing the hardware target.
-The Manager renders it as `main.c` in generated projects.
+## Included templates
 
-- [inspire-matrix](inspire-matrix/) is the starter for the 8×8 matrix
-  platform and requires the [InspireRV-computer](../drivers/InspireRV-computer/)
-  input hardware and [inspire-matrix-display](../drivers/inspire-matrix-display/).
-- [inspire3d-risc-v](inspire3d-risc-v/) is the starter for the CH32V003
-  Inspire3D platform.
+- [ch32v003-basic](ch32v003-basic/) is a minimal, buildable CH32V003 starter
+  with no specialized hardware or module integration.
+- [inspire-matrix](inspire-matrix/) targets the Inspire Matrix 8x8 display.
+- [inspire3d-risc-v](inspire3d-risc-v/) targets the Inspire3D display and
+  CH32V003 board.
 
-The Inspire Matrix template includes a buildable firmware source. The Manager
-uses each module's `required_hardwares` and the template's supported hardware
-to determine which modules can be selected. Painting Space and Coding Space
-are optional selections rather than forced template dependencies. The
-Inspire3D template includes a starter source and Makefile.
+Each template's `template.c` is rendered by the Manager as `main.c` in the
+generated project's `main_program/<template-name>/` directory.
+
+## Authoring references
+
+- [Template authoring guide](./GUIDE.md): directory structure, metadata,
+  generated build contract, module integration, and validation workflow.
+- [Directive reference](./DIRECTIVES.md): all supported values, loops,
+  conditionals, and module/hardware directives.
+- [Manager generation internals](../Manager_tool/GENERATION.md): automatic
+  generation, file copying, selected module compilation, and build publishing.
+
+Module metadata and source conventions are documented in
+[modules/GUIDES.md](../modules/GUIDES.md).

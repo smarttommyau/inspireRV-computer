@@ -1,0 +1,8 @@
+{
+  "name": "CH32V003 Basic Firmware",
+  "description": "A minimal, buildable CH32V003 firmware starter with no specialized hardware or module integration.",
+  "type": "template",
+  "author": "InspireRV project",
+  "required_hardwares": [],
+  "applicable_hardwares": {}
+}

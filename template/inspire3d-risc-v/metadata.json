@@ -1,0 +1,10 @@
+{
+  "name": "Inspire3D RISC-V Firmware Template",
+  "description": "Starter source for firmware targeting the Inspire3D display and CH32V003 board.",
+  "type": "template",
+  "author": "InspireRV project",
+  "required_hardwares": ["Inspire3D-display", "Inspire3D-risc-v"],
+  "applicable_hardwares": {
+    "SH1106": {"description": "SH1106 I2C OLED display"}
+  }
+}

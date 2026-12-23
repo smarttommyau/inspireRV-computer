@@ -1,0 +1,36 @@
+#ifndef SELECTED_MODULES_H
+#define SELECTED_MODULES_H
+
+#define SELECTED_MODULE_COUNT {{ lengthof_modules }}
+#define APPLIED_HARDWARE_COUNT {{ lengthof_applied_modules }}
+#define REQUIRED_HARDWARE_COUNT {{ required_hardware_count }}
+
+#if SELECTED_MODULE_COUNT > 9
+#error "Too many modules selected! Maximum allowed is 9 modules because there are only 9 selection buttons."
+#endif
+
+typedef enum {
+{{ module_for(i) {
+    MODULE_APP_{{ i }},
+}}}
+    MODULE_APP_COUNT
+} selected_module_index_e;
+
+{{ module_for(i) {
+#define MODULE_HAS_{{ module_get(i) }} 1
+#define SELECTED_MODULE_{{ i }} "{{ module_get(i) }}"
+}}}
+
+// Backward compatibility defines
+{{ painting_space::if {
+#define INSPIRE_MATRIX_HAS_PAINTING_SPACE 1
+}}}
+{{ coding_space::if {
+#define INSPIRE_MATRIX_HAS_CODING_SPACE 1
+}}}
+
+#ifndef FIRMWARE_BUILD_AS_MODULE
+#define FIRMWARE_BUILD_AS_MODULE 1
+#endif
+
+#endif

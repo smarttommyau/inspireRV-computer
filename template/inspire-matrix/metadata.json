@@ -1,0 +1,11 @@
+{
+  "name": "Inspire Matrix Firmware Template",
+  "description": "Firmware selector for modules compatible with InspireRV-computer and the Inspire Matrix display.",
+  "type": "template",
+  "author": "InspireRV project",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
+  "applicable_hardwares": {
+    "Servo": {"description": "Servo motor hardware"},
+    "SH1106": {"description": "SH1106 I2C OLED display"}
+  }
+}

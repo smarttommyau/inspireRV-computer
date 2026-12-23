@@ -1,0 +1,4 @@
+{{ module_for(i) {
+ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/{{ module_get(i) }}.c
+EXTRA_CFLAGS += -DMODULE_HAS_{{ module_get(i) }}
+}}}

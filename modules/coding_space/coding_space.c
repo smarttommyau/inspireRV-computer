@@ -103,7 +103,6 @@ int main(void) {
     i2c_init();
     init_storage();
 #endif
-    init_storage();
     printf("Game Start\n");
     for (int i = 0; i < NUM_LEDS; i++) {
         if(i <= 7 && i >=4){

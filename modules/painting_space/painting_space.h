@@ -19,8 +19,12 @@ extern color_t background;
 void matrix_save_paint(uint16_t paint_no, color_t *data, uint8_t is_icon);
 void matrix_load_paint(uint16_t paint_no, color_t *data, uint8_t is_icon);
 void iconShow(void);
+void displayColorPalette(int16_t offsetr, int16_t offsetg, int16_t offsetb);
 int colorPaletteSelection(color_t *selected_color);
 void bucketFill(void);
+void led_display_paint_page_status(bool save_or_load);
+bool confirm_save_load(uint8_t page, bool save_or_load);
+void choose_paint_page(bool save_or_load);
 
 #define save_paint(paint_no, data, is_icon) \
     matrix_save_paint((paint_no), (data), (is_icon))

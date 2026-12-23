@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ch32v003fun.h"
 #include "ch32v003_i2c.h"
 #if __has_include("selected_modules.h")
@@ -144,6 +145,36 @@ static void run_module_by_index(uint8_t index) {
             break;
     }
 }
+
+static int8_t module_index_for_app(app_selected app) {
+{{ module_for(i) {
+    if (app == rv_code && strcmp(SELECTED_MODULE_{{ i }}, "coding_space") == 0) {
+        return {{ i }};
+    }
+    if (app == rv_paint && strcmp(SELECTED_MODULE_{{ i }}, "painting_space") == 0) {
+        return {{ i }};
+    }
+}}}
+    return -1;
+}
+
+static void run_module_flow(uint8_t index) {
+    while (1) {
+        appChosen = (app_selected)-1;
+        run_module_by_index(index);
+
+        int8_t next_index = module_index_for_app(appChosen);
+        if (next_index >= 0) {
+            index = (uint8_t)next_index;
+            continue;
+        }
+#if SELECTED_MODULE_COUNT == 1
+        index = 0;
+#else
+        break;
+#endif
+    }
+}
 #endif
 
 #if SELECTED_MODULE_COUNT > 1
@@ -180,21 +211,140 @@ void matrix_play_tone(uint16_t freq, uint16_t dur) { JOY_sound(freq, dur); }
 {{ painting_space::matrix_save_paint }}
 {{ painting_space::matrix_load_paint }}
 {{ painting_space::iconShow }}
+{{ painting_space::palette_channel }}
+{{ painting_space::displayColorPalette }}
 {{ painting_space::colorPaletteSelection }}
 {{ painting_space::bucketFill }}
+{{ painting_space::led_display_paint_page_status }}
+{{ painting_space::confirm_save_load }}
+{{ painting_space::choose_paint_page }}
 }}}
 
 void brightness_control(void) {
-    if (matrix_brightness_divider == 1) matrix_brightness_divider = 6;
-    else if (matrix_brightness_divider == 6) matrix_brightness_divider = 12;
-    else matrix_brightness_divider = 1;
-    MatrixDisplay_SetBrightness(&matrix_display,
-        (uint8_t)(255 / matrix_brightness_divider));
+    clear();
+    set_color(0, (color_t){.r = 200, .g = 0, .b = 0});
+    for (int i = 15; i >= 8; i--) {
+        if (i > matrix_brightness_divider / 5 + 7) {
+            set_color((uint8_t)i, (color_t){.r = 50, .g = 150, .b = 255});
+        } else {
+            set_color((uint8_t)i, (color_t){.r = 255, .g = 255, .b = 255});
+        }
+    }
+    sendLedArray();
+
+    while (1) {
+        int8_t button = matrix_pressed_two();
+        if (matrix_joy_9_pressed() || button == 0) break;
+        if (button >= 8 && button <= 15) {
+            matrix_brightness_divider = (uint8_t)((button - 8) * 5);
+            uint8_t brightness = matrix_brightness_divider == 0
+                ? 255 : (uint8_t)(255 / matrix_brightness_divider);
+            MatrixDisplay_SetBrightness(&matrix_display, brightness);
+            clear();
+            set_color(0, (color_t){.r = 200, .g = 0, .b = 0});
+            for (int i = 15; i >= 8; i--) {
+                if (i > matrix_brightness_divider / 5 + 7) {
+                    set_color((uint8_t)i,
+                        (color_t){.r = 50, .g = 150, .b = 255});
+                } else {
+                    set_color((uint8_t)i,
+                        (color_t){.r = 255, .g = 255, .b = 255});
+                }
+            }
+            sendLedArray();
+        }
+        Delay_Ms(200);
+    }
+    flushCanvas();
 }
 
+#ifdef MODULE_HAS_coding_space
+static void display_opcode_page_status(bool save_or_load) {
+    static const color_t savefile_exists = {.r = 0, .g = 0, .b = 100};
+    static const color_t savefile_empty = {.r = 0, .g = 100, .b = 0};
+
+    clear();
+    font_draw(save_or_load ? font_5 : font_L,
+        (color_t){.r = 100, .g = save_or_load ? 50 : 0, .b = 0}, 19);
+    for (uint8_t page = 0; page < opcode_page_no_max; page++) {
+        uint16_t status_page = opcode_addr_begin +
+            page * sizeof_opcode_data_aspage + opcode_page_no;
+        set_color(page, is_page_used(status_page)
+            ? savefile_exists : savefile_empty);
+    }
+    sendLedArray();
+}
+
+static bool confirm_opcode_page(uint8_t page, bool save_or_load) {
+    clear();
+    font_draw(save_or_load ? font_5 : font_L,
+        (color_t){.r = 100, .g = save_or_load ? 50 : 0, .b = 0}, 21);
+    font_draw(font_list[page], (color_t){.r = 100, .g = 0, .b = 0}, 17);
+    set_color(8, (color_t){.r = 0, .g = 100, .b = 0});
+    set_color(15, (color_t){.r = 100, .g = 0, .b = 0});
+    sendLedArray();
+
+    while (1) {
+        int8_t selection = matrix_pressed_two();
+        if (selection == 8 || selection == 15) return selection == 8;
+        if (matrix_joy_9_pressed()) return false;
+        Delay_Ms(200);
+    }
+}
+
+static void choose_opcode_page(bool save_or_load) {
+    display_opcode_page_status(save_or_load);
+    while (1) {
+        int8_t page = matrix_pressed_two();
+        if (page >= 0 && page < opcode_page_no_max) {
+            uint16_t status_page = opcode_addr_begin +
+                (uint8_t)page * sizeof_opcode_data_aspage + opcode_page_no;
+            bool exists = is_page_used(status_page) != 0;
+            if (!save_or_load && !exists) {
+                fill_color((color_t){.r = 100, .g = 0, .b = 0});
+                sendLedArray();
+                Delay_Ms(1000);
+                display_opcode_page_status(false);
+                continue;
+            }
+            if (!confirm_opcode_page((uint8_t)page, save_or_load)) {
+                display_opcode_page_status(save_or_load);
+                continue;
+            }
+
+            if (save_or_load) {
+                matrix_save_opcode((uint8_t)page, opCodeToStored);
+            } else {
+                matrix_load_opcode((uint8_t)page, opCodeToStored);
+                for (uint8_t i = 0; i < _TOTAL_CODE_LINE; i++) {
+                    opCodeStorage[i / 7][i % 7] = opCodeToStored[i];
+                }
+                currentPage = 1;
+                toCodingSpace(currentPage);
+            }
+            Delay_Ms(1000);
+            break;
+        }
+        if (matrix_joy_9_pressed()) break;
+        Delay_Ms(200);
+    }
+    flushCanvas();
+}
+#endif
+
 void choose_page(app_selected app_current, bool save_or_load) {
-    (void)app_current;
-    (void)save_or_load;
+#ifdef MODULE_HAS_painting_space
+    if (app_current == rv_paint) {
+        choose_paint_page(save_or_load);
+        return;
+    }
+#endif
+#ifdef MODULE_HAS_coding_space
+    if (app_current == rv_code) {
+        choose_opcode_page(save_or_load);
+        return;
+    }
+#endif
 }
 
 static void appRunningRoutine(void) {
@@ -203,13 +353,11 @@ static void appRunningRoutine(void) {
         red_screen();
         Delay_Ms(1000);
     }
-#elif SELECTED_MODULE_COUNT == 1
-    while (1) {
-        run_module_by_index(0);
-        Delay_Ms(500);
-    }
 #else
     while (1) {
+#if SELECTED_MODULE_COUNT == 1
+        run_module_flow(0);
+#else
         clear();
         for (uint8_t i = 0; i < SELECTED_MODULE_COUNT && i < 9; i++) {
             set_color(i, module_button_colors[i]);
@@ -219,9 +367,10 @@ static void appRunningRoutine(void) {
         int8_t pressed = matrix_pressed_two();
         if (pressed >= 0 && pressed < SELECTED_MODULE_COUNT) {
             JOY_sound(1200, 100);
-            run_module_by_index((uint8_t)pressed);
+            run_module_flow((uint8_t)pressed);
         }
         Delay_Ms(100);
+#endif
     }
 #endif
 }

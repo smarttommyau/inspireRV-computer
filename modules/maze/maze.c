@@ -1,6 +1,8 @@
 // use this if you want shortcut to common colors
 #define INSPIRE3D_DISPLAY_COMMON_COLOR 
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION // using i2c
+#endif
 
 #include "ch32v003fun.h"
 #include <stdio.h>
@@ -16,12 +18,12 @@
 // 3D maze
 // 3x3 for 1,3,5 so actually 3x3x3
 // 2,4 layers are filled with walls
-uint8_t maze[125]; 
+static uint8_t maze[125];
 
 #define MAX_ITERATION 30
-void show_maze(Inspire3D_Display * display);
+static void show_maze(Inspire3D_Display * display);
 
-bool checkIfConnect(uint8_t depth, uint8_t index){
+static bool checkIfConnect(uint8_t depth, uint8_t index){
     printf("Depth: %d Index: %d\n", depth, index);
     if (depth>MAX_ITERATION) {printf("A");return false;}
     if(maze[index] == 1||maze[index]==4){printf("B");return false;}
@@ -56,7 +58,7 @@ bool checkIfConnect(uint8_t depth, uint8_t index){
 }
 
 
-void generateMaze(Inspire3D_Display * display){
+static void generateMaze(Inspire3D_Display * display){
     for(uint8_t i=0; i<125; i++){
         maze[i] = abs(JOY_random() % 3);// add chance for wall
         maze[i] = maze[i] == 2 ? 1 : maze[i];
@@ -99,7 +101,7 @@ void generateMaze(Inspire3D_Display * display){
 
 
 
-void show_maze(Inspire3D_Display * display){
+static void show_maze(Inspire3D_Display * display){
     for(uint8_t i=0; i<125; i++){
         printf("%d ", maze[i]);
         if(maze[i] == 1){
@@ -117,7 +119,7 @@ void show_maze(Inspire3D_Display * display){
     
 }
 
-void blink_point(Inspire3D_Display * display,int index){
+static void blink_point(Inspire3D_Display * display,int index){
     // blink color with the maze
     Inspire3D_Display_SetColor(display, index, Inspire3D_Color_Purple);
     Inspire3D_Display_Update(display);
@@ -136,9 +138,9 @@ void blink_point(Inspire3D_Display * display,int index){
 }
 
 
-uint8_t seed = 0;
+static uint8_t seed = 0;
 
-char display_buffer[sizeof(Inspire3D_Display)];
+static char display_buffer[sizeof(Inspire3D_Display)];
 
 
 int main(void) {

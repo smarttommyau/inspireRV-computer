@@ -1,6 +1,8 @@
 // use this if you want shortcut to common colors
 #define INSPIRE3D_DISPLAY_COMMON_COLOR 
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION // using i2c
+#endif
 
 #include "ch32v003fun.h"
 #include <stdio.h>
@@ -28,7 +30,7 @@
 // 103,108,113,118,123
 // 104,109,114,119,124
 
-Inspire3D_Color canvas[125];
+static Inspire3D_Color canvas[125];
 
 static inline bool isValidCoord(int x, int y, int z) {
     return (x >= 0 && x < 5 && y >= 0 && y < 5 && z >= 0 && z < 5);
@@ -37,7 +39,7 @@ static inline bool isValidCoord(int x, int y, int z) {
 // https://stackoverflow.com/a/29019938
 #define MINDIFF 2.25e-308                   // use for convergence check
 
-double sqroot(double square)
+static double sqroot(double square)
 {
     double root=square/3, last, diff=1;
     if (square <= 0) return 0;
@@ -49,7 +51,7 @@ double sqroot(double square)
     return root;
 }
 
-void pushCanvas(Inspire3D_Display * display, Inspire3D_Color buffer[125]){
+static void pushCanvas(Inspire3D_Display * display, Inspire3D_Color buffer[125]){
     for(int i = 0; i < 125; i++){
         Inspire3D_Display_SetColor(display, i, buffer[i]);
     }
@@ -57,7 +59,7 @@ void pushCanvas(Inspire3D_Display * display, Inspire3D_Color buffer[125]){
 }
 
 
-void show_color_pallete(Inspire3D_Display * display){
+static void show_color_pallete(Inspire3D_Display * display){
     for(int x = 0; x < 5; x++){
         for(int y = 0; y < 5; y++){
             for(int z = 0; z < 5;z++){
@@ -71,7 +73,7 @@ void show_color_pallete(Inspire3D_Display * display){
 }
 
 // reference: https://www.geeksforgeeks.org/bresenhams-algorithm-for-3-d-line-drawing/ C++ implementation
-void drawLine(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
+static void drawLine(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
     printf("Drawing line\n");
     int dx = x2 > x1 ? x2 - x1 : x1 - x2;
     int dy = y2 > y1 ? y2 - y1 : y1 - y2;
@@ -149,7 +151,7 @@ void drawLine(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8
 // only works when z1 == z2
 // reference https://www.geeksforgeeks.org/bresenhams-circle-drawing-algorithm/
 // and https://en.wikipedia.org/wiki/Midpoint_circle_algorithm#Jesko's_Method
-void _plotCirclePoints(Inspire3D_Color * buffer, int xc, int yc, int x, int y, uint8_t z, Inspire3D_Color color) {
+static void _plotCirclePoints(Inspire3D_Color * buffer, int xc, int yc, int x, int y, uint8_t z, Inspire3D_Color color) {
     int coords[8][2] = {
         {xc + x, yc + y}, {xc - x, yc + y}, {xc + x, yc - y}, {xc - x, yc - y},
         {xc + y, yc + x}, {xc - y, yc + x}, {xc + y, yc - x}, {xc - y, yc - x}
@@ -185,7 +187,7 @@ void _plotCirclePoints(Inspire3D_Color * buffer, int xc, int yc, int x, int y, u
     // }
 }
 
-void drawCircle(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
+static void drawCircle(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
     if(z1 != z2){
         return;
     }
@@ -218,7 +220,7 @@ void drawCircle(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uin
     }
 }
 
-void drawBox(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
+static void drawBox(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_t x2, uint8_t y2, uint8_t z2, Inspire3D_Color color){
     // only draw outline
     int x = x1>x2?x2:x1;
     // int ex = ;
@@ -241,12 +243,12 @@ void drawBox(Inspire3D_Color * buffer,uint8_t x1, uint8_t y1, uint8_t z1, uint8_
 // As page size of the eeprom is 64, we take multiple of 64 to write
 // or else, some weird behaviour may occur
 #define PIANT_SIZE 384 // ceil(125*3/64) * 64
-void save_paint(uint8_t page_num, Inspire3D_Color * buffer){
+static void save_paint(uint8_t page_num, Inspire3D_Color * buffer){
     void_EEPROM_write((uint16_t)page_num * PIANT_SIZE, (uint8_t *)buffer, 3*125);
     // printf("EEPROM write result: %d\n",err);
 }
 
-void load_paint(uint8_t page_num, Inspire3D_Color* buffer){
+static void load_paint(uint8_t page_num, Inspire3D_Color* buffer){
     // printf("%d",(uint16_t)page_num * 3*125);
     void_EEPROM_read((uint16_t)page_num * PIANT_SIZE, (uint8_t *)buffer, 3*125);
     // printf("EEPROM read result: %d\n",err);
@@ -262,7 +264,7 @@ typedef enum {
 } CANVAS_MODE;
 
 
-void show_canvas_mode(Inspire3D_Display * display, CANVAS_MODE mode){
+static void show_canvas_mode(Inspire3D_Display * display, CANVAS_MODE mode){
     printf("mode: %d\n",mode);
     Inspire3D_Color temp[125];
     for(int i = 0; i < 125; i++){
@@ -292,7 +294,7 @@ void show_canvas_mode(Inspire3D_Display * display, CANVAS_MODE mode){
     Delay_Ms(1000);
 }
 
-void blink_point(Inspire3D_Display * display, int index, Inspire3D_Color color, Inspire3D_Color selected_color){
+static void blink_point(Inspire3D_Display * display, int index, Inspire3D_Color color, Inspire3D_Color selected_color){
     // blink color with the maze
     if(color.r == selected_color.r && color.g == selected_color.g && color.b == selected_color.b){
         if(color.r == 0 && color.g == 0 && color.b == 0){
@@ -311,7 +313,7 @@ void blink_point(Inspire3D_Display * display, int index, Inspire3D_Color color, 
 }
 
 
-char display_buffer[sizeof(Inspire3D_Display)];
+static char display_buffer[sizeof(Inspire3D_Display)];
 int main(void) {
     #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();

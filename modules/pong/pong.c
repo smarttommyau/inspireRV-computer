@@ -1,4 +1,6 @@
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION // using i2c
+#endif
 #include "ch32v003fun.h"
 #include "Inspire3D-risc-v/driver.h"
 #define INSPIRE3D_DISPLAY_COMMON_COLOR // using common colors
@@ -14,9 +16,9 @@
 #define CHECKPERTICK (800/3)
 
 
-char display_buffer[sizeof(Inspire3D_Display)]; // memory for display
+static char display_buffer[sizeof(Inspire3D_Display)]; // memory for display
 
-void draw_pad(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color color) {
+static void draw_pad(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color color) {
     // z should be 0 or 4
     // 3x3 pad
     for(uint8_t i = 0; i < PAD_SIZE; i++) {
@@ -29,7 +31,7 @@ void draw_pad(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color c
         }
     }
 }
-void draw_ball(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color color) {
+static void draw_ball(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color color) {
             Inspire3D_Display_SetColor(
                 display, 
                 Inspire3D_Display_Coords2Index(x, y, z), 
@@ -39,13 +41,13 @@ void draw_ball(Inspire3D_Display *display, int x, int y, int z, Inspire3D_Color 
 
 
 //coordinates of red pad (3x3 space) (z=0)
-uint8_t Red[2] = {1,1}; 
+static uint8_t Red[2] = {1,1};
 //coordinates of blue pad (3x3 space) (z=4)
-uint8_t Blue[2] = {1,1}; 
-int8_t Ball[3] = {2,2,2}; //coordinates of ball (5x5x5 space)
-int8_t VBall[3] = {0,0,0}; //velocity of ball (5x5x5 space)
+static uint8_t Blue[2] = {1,1};
+static int8_t Ball[3] = {2,2,2}; //coordinates of ball (5x5x5 space)
+static int8_t VBall[3] = {0,0,0}; //velocity of ball (5x5x5 space)
 
-bool interate_ball(){
+static bool interate_ball(){
     // NOTE: pad bounce has issue, as it is design for 2x2
     // but the buggyness makes the game more dynamic 
     // true for win, false for continue
@@ -94,7 +96,7 @@ bool interate_ball(){
     return false;
 }
 
-void moveRedPad(ARROW_KEY key){
+static void moveRedPad(ARROW_KEY key){
     if(key == ARROW_UP && Red[1] < PAD_REGION_SIZE - 1){
         Red[1]++;
     }else if(key == ARROW_DOWN && Red[1] > 0){
@@ -105,7 +107,7 @@ void moveRedPad(ARROW_KEY key){
         Red[0]--;
     }
 }
-void moveBluePad(ABCD_KEY key){
+static void moveBluePad(ABCD_KEY key){
     if(key == ABCD_A && Blue[1] < PAD_REGION_SIZE - 1){
         Blue[1]++;
     }else if(key == ABCD_B && Blue[1] > 0){
@@ -118,7 +120,7 @@ void moveBluePad(ABCD_KEY key){
 }
 
 
-int seed = 0;
+static int seed = 0;
 
 int main(void) {
     #ifndef FIRMWARE_BUILD_AS_MODULE
@@ -127,11 +129,10 @@ int main(void) {
     GPIO_ADCinit();
     MY_I2C_init();
     printf("I2C scan done\n");
-    // initialize display
-    Inspire3D_Display *display = (Inspire3D_Display*)display_buffer;
-    Inspire3D_Display_Init(display,GPIOA,PA2);
     // coords of pad 3x3 plane
     #endif
+    Inspire3D_Display *display = (Inspire3D_Display*)display_buffer;
+    Inspire3D_Display_Init(display,GPIOA,PA2);
 while(1){
     draw_pad(display, 1, 1, 0, Inspire3D_Color_Red);
     draw_pad(display, 1, 1, 4, Inspire3D_Color_Blue);

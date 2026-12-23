@@ -1,6 +1,8 @@
 // use this if you want shortcut to common colors
 #define INSPIRE3D_DISPLAY_COMMON_COLOR 
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION // using i2c
+#endif
 
 #include "ch32v003fun.h"
 #include <stdio.h>
@@ -22,7 +24,7 @@
 // 103,108,113,118,123
 // 104,109,114,119,124
 
-void show_color_pallete(Inspire3D_Display * display){
+static void show_color_pallete(Inspire3D_Display * display){
     Inspire3D_Display_Reset(display);
     for(int x = 0; x < 5; x++){
         for(int y = 0; y < 5; y++){
@@ -36,7 +38,7 @@ void show_color_pallete(Inspire3D_Display * display){
 }
 
 
-char display_buffer[sizeof(Inspire3D_Display)];
+static char display_buffer[sizeof(Inspire3D_Display)];
 int main(void) {
     #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();

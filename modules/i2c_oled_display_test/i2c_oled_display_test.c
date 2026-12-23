@@ -1,4 +1,6 @@
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION
+#endif
 
 #include <stdio.h>
 #include "funconfig.h"

@@ -5,7 +5,6 @@
 #include "ch32v003fun.h"
 #include <stdio.h>
 #include <stdbool.h>
-#include <stdlib.h>
 #include "Inspire3D-risc-v/driver.h"
 #include "inspire3d_display.h"
 
@@ -13,40 +12,9 @@
 #include "selected_modules.h"
 #endif
 
-#ifdef MODULE_HAS_3dpaint
-void paint3d_routine(void);
-static inline void run_module_3dpaint(void) { paint3d_routine(); }
-#endif
-
-#ifdef MODULE_HAS_color_selector
-void color_selector_routine(void);
-static inline void run_module_color_selector(void) { color_selector_routine(); }
-#endif
-
-#ifdef MODULE_HAS_maze
-void maze_routine(void);
-static inline void run_module_maze(void) { maze_routine(); }
-#endif
-
-#ifdef MODULE_HAS_pong
-void pong_routine(void);
-static inline void run_module_pong(void) { pong_routine(); }
-#endif
-
-#ifdef MODULE_HAS_test_buttons_detection
-void test_buttons_detection_routine(void);
-static inline void run_module_test_buttons_detection(void) { test_buttons_detection_routine(); }
-#endif
-
-#ifdef MODULE_HAS_i2c_oled_display_test
-void i2c_oled_display_test_routine(void);
-static inline void run_module_i2c_oled_display_test(void) { i2c_oled_display_test_routine(); }
-#endif
-
-#ifdef MODULE_HAS_template_module
-void template_module_routine(void);
-static inline void run_module_template_module(void) { template_module_routine(); }
-#endif
+{{ module_for(i) {
+int module_{{ module_get(i) }}_main(void);
+}}}
 
 static char display_buffer[sizeof(Inspire3D_Display)];
 static Inspire3D_Display *display = (Inspire3D_Display *)display_buffer;
@@ -55,7 +23,7 @@ static void run_module_by_index(uint8_t index) {
     switch (index) {
 {{ module_for(i) {
         case {{ i }}:
-            run_module_{{ module_get(i) }}();
+            module_{{ module_get(i) }}_main();
             break;
 }}}
         default:

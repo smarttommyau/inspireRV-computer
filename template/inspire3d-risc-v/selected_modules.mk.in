@@ -1,4 +1,8 @@
+{{ hardware_apply::for(i) {
+EXTRA_CFLAGS += -I../../drivers/{{ hardware_applied_get(i) }}
+}}}
+
 {{ module_for(i) {
-ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/{{ module_get(i) }}.c
+ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/module_entry.c
 EXTRA_CFLAGS += -DMODULE_HAS_{{ module_get(i) }}
 }}}

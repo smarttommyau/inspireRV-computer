@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InspireRV Firmware Manager</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: .25rem; }
+    .muted { opacity: .75; }
+    fieldset { margin: 1.25rem 0; border: 1px solid #8888; border-radius: .6rem; }
+    legend { font-weight: 700; padding: 0 .4rem; }
+    label { display: block; margin: .55rem 0; }
+    input[type="text"], select { box-sizing: border-box; width: 100%; padding: .6rem; }
+    .item { display: grid; grid-template-columns: auto 1fr; gap: .25rem .7rem; margin: .8rem 0; }
+    .item input { margin-top: .35rem; }
+    .item small { display: block; opacity: .75; }
+    .item .author { opacity: .8; font-style: italic; }
+    button { padding: .7rem 1rem; font-weight: 700; cursor: pointer; }
+    #result { white-space: pre-wrap; padding: .75rem; border-radius: .4rem; }
+    #result.error { background: #c33; color: white; }
+    #result.success { background: #286b39; color: white; }
+    .warning { border-left: 4px solid #d99b18; padding-left: .75rem; }
+  </style>
+</head>
+<body>
+  <h1>InspireRV Firmware Manager</h1>
+  <p class="muted">Generate a self-contained firmware project under <code>firmware/project_codes/</code>.</p>
+  <p id="build-info" class="warning">Selected standalone modules build as separate binaries. The selected template image is copied to <code>firmware/build/output.bin</code>.</p>
+
+  <form id="generator">
+    <label for="project">Project name</label>
+    <input id="project" name="project" type="text" value="new_firmware" pattern="[A-Za-z0-9_\x2d]+" required>
+
+    <fieldset>
+      <legend>Firmware template</legend>
+      <label for="template">Template</label>
+      <select id="template" name="template" required></select>
+      <div id="template-info" class="muted"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Modules</legend>
+      <div id="modules">Loading module list…</div>
+    </fieldset>
+
+    <button type="submit">Generate project</button>
+    <button id="build-project" type="button" hidden>Build generated project</button>
+  </form>
+  <p id="result" role="status" aria-live="polite"></p>
+
+  <script>
+    const form = document.querySelector("#generator");
+    const templateSelect = document.querySelector("#template");
+    const moduleBox = document.querySelector("#modules");
+    const templateInfo = document.querySelector("#template-info");
+    const buildInfo = document.querySelector("#build-info");
+    const result = document.querySelector("#result");
+    const buildButton = document.querySelector("#build-project");
+    let catalog;
+    let generatedProject = "";
+
+    function checkedModules() {
+      return [...moduleBox.querySelectorAll("input:checked")].map(input => input.value);
+    }
+
+    function selectedTemplate() {
+      if (templateSelect.value === "none") return null;
+      return catalog.templates.find(item => item.id === templateSelect.value);
+    }
+
+    function renderModules() {
+      const template = selectedTemplate();
+      const noTemplate = templateSelect.value === "none";
+      const previous = new Set(checkedModules());
+      moduleBox.replaceChildren();
+      const supportedHardware = new Set([
+        ...(template?.required_hardwares || []),
+        ...(template?.applicable_hardwares || [])
+      ]);
+      const available = noTemplate
+        ? catalog.modules.filter(item => item.firmware_project)
+        : catalog.modules.filter(item =>
+          item.required_hardwares.every(name => supportedHardware.has(name)));
+      if (!available.length) {
+        moduleBox.textContent = noTemplate
+          ? "No modules can currently be built as firmware projects."
+          : "No modules declare hardware requirements supported by this template.";
+        return;
+      }
+      for (const item of available) {
+        const label = document.createElement("label");
+        label.className = "item";
+        const selection = document.createElement("input");
+        selection.type = noTemplate ? "radio" : "checkbox";
+        selection.name = "module-selection";
+        selection.value = item.id;
+        selection.checked = previous.has(item.id);
+        const description = document.createElement("span");
+        description.append(document.createTextNode(`${item.name} (${item.id})`));
+        const details = document.createElement("small");
+        details.textContent = item.description;
+        const author = document.createElement("small");
+        author.className = "author";
+        author.textContent = `Author: ${item.author || "Not specified"}`;
+        description.append(details, author);
+        label.append(selection, description);
+        moduleBox.append(label);
+      }
+    }
+
+    function renderTemplateInfo() {
+      const item = selectedTemplate();
+      if (!item) {
+        templateInfo.textContent =
+          "Build one module directly as the firmware project. Modules without a firmware target are unavailable.";
+        buildInfo.textContent =
+          "Choose exactly one firmware-capable module. Its firmware image will be copied to firmware/build/output.bin.";
+        renderModules();
+        return;
+      }
+      templateInfo.textContent = `${item.description} Author: ${
+        item.author || "Not specified"
+      }. Required drivers: ${item.required_hardwares.join(", ") || "none"}.`;
+      buildInfo.textContent =
+        "Selected standalone modules build as separate binaries. The selected template image is copied to firmware/build/output.bin.";
+      renderModules();
+    }
+
+    async function initialize() {
+      const response = await fetch("/api/catalog");
+      if (!response.ok) throw new Error(await response.text());
+      catalog = await response.json();
+      if (!catalog.modules.every(item => typeof item.firmware_project === "boolean")) {
+        throw new Error(
+          "The Manager server is outdated and cannot identify firmware-project modules. " +
+          "Restart Manager_tool from the repository root, then reload this page."
+        );
+      }
+      templateSelect.replaceChildren();
+      for (const item of catalog.templates) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = `${item.name} (${item.id})`;
+        templateSelect.append(option);
+      }
+      const noTemplateOption = document.createElement("option");
+      noTemplateOption.value = "none";
+      noTemplateOption.textContent = "No template — build one module directly";
+      templateSelect.append(noTemplateOption);
+      templateSelect.addEventListener("change", renderTemplateInfo);
+      renderTemplateInfo();
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      generatedProject = "";
+      buildButton.hidden = true;
+      result.className = "";
+      result.textContent = "Generating project…";
+      const body = new URLSearchParams(new FormData(form));
+      body.set("modules", checkedModules().join(","));
+      body.set("hardware", "");
+      try {
+        const response = await fetch("/api/generate", { method: "POST", body });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || "Generation failed");
+        generatedProject = body.get("project");
+        result.className = "success";
+        buildButton.hidden = false;
+        result.textContent = `Generated: ${payload.path}\nBuild it now to create firmware/build/output.bin.`;
+      } catch (error) {
+        result.className = "error";
+        result.textContent = error.message;
+      }
+    });
+
+    buildButton.addEventListener("click", async () => {
+      if (!generatedProject) return;
+      buildButton.disabled = true;
+      result.className = "";
+      result.textContent = "Building generated project…";
+      try {
+        const body = new URLSearchParams({ project: generatedProject });
+        const response = await fetch("/api/build", { method: "POST", body });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || "Build failed");
+        result.className = "success";
+        result.textContent = `Build complete: ${payload.path}`;
+      } catch (error) {
+        result.className = "error";
+        result.textContent = error.message;
+      } finally {
+        buildButton.disabled = false;
+      }
+    });
+
+    initialize().catch(error => {
+      moduleBox.textContent = `Failed to load catalog: ${error.message}`;
+      result.className = "error";
+      result.textContent = error.message.includes("outdated")
+        ? error.message
+        : "Start Manager_tool from the repository root and reload this page.";
+    });
+  </script>
+</body>
+</html>

@@ -14,10 +14,10 @@ The UI reads template/module metadata and generates a project under
 `firmware/project_codes/<project-name>/`. Existing projects are preserved
 unless **Replace existing project with this name** is checked and confirmed.
 Replacement is staged; if generation fails, the previous project is restored.
-The output preserves repository-relative paths, includes selected module
-sources and declared required drivers, and renders every text file in the
-selected template directory. Files ending in `.in` are written without that
-suffix.
+The output includes declared required drivers, renders every text file in the
+selected template directory, and copies selected module files into the
+generated project’s `modules/` directory. Files ending in `.in` are written
+without that suffix.
 
 Template and module authors are shown from their metadata. Module eligibility
 is derived from hardware metadata: a module appears when every item in its
@@ -25,15 +25,16 @@ is derived from hardware metadata: a module appears when every item in its
 that template's `applicable_hardwares`. The manager validates this relationship
 during generation as well; module metadata does not name specific templates.
 
-The generated project root has a Makefile. Running `make` builds each selected
-standalone module image and the template image. Modules listed by the template
-as `required_modules` are built as part of the template and are not separate
-top-level build targets.
+The generated project root has a Makefile. For template projects, running
+`make` builds only the generated template firmware; selected module source
+files are compilation inputs for that build, not separate firmware targets.
 
-After generating a project in the browser, choose **Build generated project**
+Template firmware builds produce `main.hex` inside
+`main_program/<template-name>/`. After generating a
+project in the browser, choose **Build generated project**
 to run its Makefile. On success, the project's firmware image is atomically
 copied to `firmware/build/<project-name>/output.hex`. For template projects
-this is `template.hex`; for No template projects it is the selected module's
+this is `main.hex`; for No template projects it is the selected module's
 Intel HEX image. A failed build does not replace a previously successful
 output for that project.
 Expand **Make build output** below the status message to inspect the captured
@@ -44,9 +45,8 @@ truncated logs are marked.
 The **No template** option creates a module-only firmware project. Select
 exactly one module with its own firmware target and `main` function; modules
 that are components of a template, such as Painting Space and Coding Space,
-are not included. The Inspire Matrix color globals are defined by standalone
-module builds that use them; template builds continue to use the globals
-provided by the template.
+are not included. The selected standalone module is copied into that project
+and built on its own.
 
 The manager currently requires a POSIX environment (Linux or WSL) with a C
 compiler and Make. Firmware builds use the CH32V003 RISC-V toolchain configured
@@ -71,21 +71,34 @@ When generating a project with a template (such as `inspire-matrix` or `inspire3
    - **`selected_modules.mk.in`**: Automatically generates the build-system inclusion directives using `module_for(i)`:
      ```make
      {{ module_for(i) {
-     ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/{{ module_get(i) }}.c
+     ADDITIONAL_C_FILES += ../../modules/{{ module_get(i) }}/module_entry.c
+     EXTRA_CFLAGS += -DMODULE_HAS_{{ module_get(i) }}
      }}}
      ```
-     This automatically compiles all selected module source files into the final template firmware binary.
-   - **`template.c`**: Automatically generates forward declarations and the dispatch router using `module_for(i)`:
+     This compiles generated `module_entry.c` wrappers from the generated
+     project's `modules/` directory into one firmware and exposes each
+     selected module's feature macro to every translation unit. Each wrapper
+     includes the module's local `funconfig.h` when present, then its complete
+     `.c` source with `main` renamed, so module-specific configuration,
+     globals, helpers, and entry function are compiled and linked.
+   - **`main.c`**: Generates entry-point declarations and the dispatch router
+     using `module_for(i)`. The declarations refer to the symbols defined by
+     the compiled wrappers; the function bodies are not duplicated into a
+     generated header.
      ```c
      {{ module_for(i) {
-     void {{ module_get(i) }}_routine(void);
+     int {{ module_get(i) }}_main(void);
      }}}
      ```
-     This routes user button presses on the hardware (matrix buttons or arrow/ABCD keys) directly to the corresponding selected module routine.
+     This routes user button presses on the hardware directly to the
+     corresponding selected module entry function.
 
 3. **Standalone vs. Template Module Mode (`FIRMWARE_BUILD_AS_MODULE`)**:
    - **Standalone Mode (`template = none`)**: `FIRMWARE_BUILD_AS_MODULE` is not defined. The module's `main()` function executes normally, initializing hardware and running standalone.
-   - **Template Mode**: `FIRMWARE_BUILD_AS_MODULE` is defined (via `selected_modules.h` and Makefile `EXTRA_CFLAGS`). The module's `main()` is wrapped with `#ifndef FIRMWARE_BUILD_AS_MODULE` so it is disabled, avoiding duplicate symbol collisions with the template's `main()`. Instead, the module exposes its `<module_name>_routine()` which is invoked by the template's module selector.
+   - **Template Mode**: `FIRMWARE_BUILD_AS_MODULE` is defined by the Makefile.
+     The generated wrapper renames the module's `main()` to
+     `<module_name>_main()` to avoid a collision with the template's `main()`.
+     That function is invoked by the template's module selector.
 
 ## Template expansion
 
@@ -101,7 +114,10 @@ selected template directory:
   `i` may be a numeric index or the active loop variable; invalid indices stop
   generation with an error.
 - `{{ module_name::(i) }}` returns the name at index `i`.
-- `{{ module_name::main }}` include the main code, by default the `main()` function, from a selected module. We auto convert them into a function with the name `<module_name>_main()` to avoid duplicate symbol collisions when building multiple modules into a single template firmware binary. And then we call it directly from the template's module selector.
+- `{{ module_name::main }}` inserts the selected module's `main()` function,
+  renamed to `<module_name>_main()`. The current template build compiles a
+  wrapper that includes the full module source instead, preserving its
+  supporting globals and helper functions.
 - `{{ module_name::headers }}`, and
   `{{ module_name::function_name }}` insert source from a selected module.
 - `{{ module_for(i) { ... } }}` iterates selected modules. The loop body is

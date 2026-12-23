@@ -33,7 +33,7 @@ static bool ensure_directory(const char *path, char *error, size_t error_size) {
 static bool find_template_hex(const char *project_path, char *image_path,
     size_t image_path_size, char *error, size_t error_size) {
     char template_root[PATH_MAX];
-    if (!append_path(template_root, sizeof(template_root), project_path, "template")) {
+    if (!append_path(template_root, sizeof(template_root), project_path, "main_program")) {
         snprintf(error, error_size, "Generated project path is too long");
         return false;
     }
@@ -54,7 +54,7 @@ static bool find_template_hex(const char *project_path, char *image_path,
         if (!append_path(template_directory, sizeof(template_directory),
                 template_root, entry->d_name) ||
             lstat(template_directory, &status) != 0 || !S_ISDIR(status.st_mode) ||
-            !append_path(candidate, sizeof(candidate), template_directory, "template.hex") ||
+            !append_path(candidate, sizeof(candidate), template_directory, "main.hex") ||
             lstat(candidate, &status) != 0 || !S_ISREG(status.st_mode)) continue;
         if (++image_count == 1) {
             if (strlen(candidate) >= image_path_size) {
@@ -71,8 +71,8 @@ static bool find_template_hex(const char *project_path, char *image_path,
     }
     if (image_count != 1) {
         snprintf(error, error_size, image_count
-            ? "Generated project has multiple template.hex images"
-            : "Build completed but no template.hex image was produced");
+            ? "Generated project has multiple main.hex images"
+            : "Build completed but no main.hex image was produced");
         return false;
     }
     return true;
@@ -274,7 +274,7 @@ bool build_generated_project(const char *root, const char *project_name,
         !run_make(project_path, build_output, build_output_size, error, error_size)) return false;
 
     char template_root[PATH_MAX], image_path[PATH_MAX];
-    if (!append_path(template_root, sizeof(template_root), project_path, "template")) {
+    if (!append_path(template_root, sizeof(template_root), project_path, "main_program")) {
         snprintf(error, error_size, "Generated project path is too long");
         return false;
     }

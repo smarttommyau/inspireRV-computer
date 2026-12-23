@@ -333,6 +333,10 @@ static bool copy_tree(const char *source, const char *destination,
             continue;
         }
         if (!S_ISREG(status.st_mode)) continue;
+        if (render && strcmp(entry->d_name, "template.c") == 0 &&
+            !append_path(destination_path, sizeof(destination_path), destination, "main.c")) {
+            break;
+        }
 
         size_t length = 0;
         char *data = read_file(source_path, &length);
@@ -361,6 +365,35 @@ static bool copy_tree(const char *source, const char *destination,
     }
     closedir(directory);
     return manager_error[0] == '\0';
+}
+
+static bool write_module_entry_point(const char *module_directory,
+    const char *module_name) {
+    char path[PATH_MAX];
+    if (!append_path(path, sizeof(path), module_directory, "module_entry.c")) {
+        return false;
+    }
+    FILE *file = fopen(path, "wb");
+    if (!file) {
+        snprintf(manager_error, sizeof(manager_error),
+            "Cannot create module entry point for '%s': %s",
+            module_name, strerror(errno));
+        return false;
+    }
+    fprintf(file,
+        "#if __has_include(\"funconfig.h\")\n"
+        "#include \"funconfig.h\"\n"
+        "#endif\n"
+        "#define main %s_main\n"
+        "#include \"%s.c\"\n"
+        "#undef main\n",
+        module_name, module_name);
+    if (fclose(file) != 0) {
+        snprintf(manager_error, sizeof(manager_error),
+            "Cannot finish module entry point for '%s'", module_name);
+        return false;
+    }
+    return true;
 }
 
 static bool directory_names(const char *path, name_list *names, bool require_metadata) {
@@ -534,8 +567,7 @@ static bool expand_required_modules(name_list *modules, name_list *required_modu
     return true;
 }
 
-static bool append_makefile(const char *project_path, const char *template_name,
-    const name_list *modules, const name_list *template_modules) {
+static bool append_makefile(const char *project_path, const char *template_name) {
     char path[PATH_MAX];
     append_path(path, sizeof(path), project_path, "Makefile");
     FILE *file = fopen(path, "wb");
@@ -544,17 +576,9 @@ static bool append_makefile(const char *project_path, const char *template_name,
             strerror(errno));
         return false;
     }
-    fprintf(file, ".PHONY: all clean\n\nall:\n");
-    for (size_t i = 0; i < modules->count; i++) {
-        if (list_has(template_modules, modules->names[i])) continue;
-        fprintf(file, "\t$(MAKE) -C modules/%s\n", modules->names[i]);
-    }
-    fprintf(file, "\t$(MAKE) -C template/%s\n\nclean:\n", template_name);
-    for (size_t i = 0; i < modules->count; i++) {
-        if (list_has(template_modules, modules->names[i])) continue;
-        fprintf(file, "\t$(MAKE) -C modules/%s clean\n", modules->names[i]);
-    }
-    fprintf(file, "\t$(MAKE) -C template/%s clean\n", template_name);
+    fprintf(file, ".PHONY: all clean\n\nall:\n"
+        "\t$(MAKE) -C main_program/%s\n\nclean:\n"
+        "\t$(MAKE) -C main_program/%s clean\n", template_name, template_name);
     bool ok = fclose(file) == 0;
     if (!ok) fail("Failed closing generated Makefile");
     return ok;
@@ -601,6 +625,9 @@ static bool append_project_readme(const char *project_path, const char *template
         fprintf(file, "Template: none (the selected module is the firmware project)\n\n");
     } else {
         fprintf(file, "Template: `%s`\n\n", template_name);
+        fprintf(file, "The rendered template is in `main_program/%s/`; selected module "
+            "sources are copied into `modules/` and compiled as part of its firmware.\n\n",
+            template_name);
     }
     fprintf(file, "Modules:\n");
     for (size_t i = 0; i < modules->count; i++) fprintf(file, "- `%s`\n", modules->names[i]);
@@ -1184,7 +1211,7 @@ static bool generate_project(const char *project_name, const char *template_name
         char source_template_root[PATH_MAX], destination_template_root[PATH_MAX];
         if (!append_path(source_template_root, sizeof(source_template_root), repository_root, "template") ||
             !append_path(template_source, sizeof(template_source), source_template_root, template_name) ||
-            !append_path(destination_template_root, sizeof(destination_template_root), project_path, "template") ||
+            !append_path(destination_template_root, sizeof(destination_template_root), project_path, "main_program") ||
             !append_path(template_destination, sizeof(template_destination), destination_template_root, template_name)) {
             free(template_metadata);
             goto failed;
@@ -1206,6 +1233,11 @@ static bool generate_project(const char *project_name, const char *template_name
             goto failed;
         }
         if (!copy_tree(source, destination, NULL, false)) {
+            free(template_metadata);
+            goto failed;
+        }
+        if (!no_template && strcmp(template_name, "inspire-matrix") == 0 &&
+            !write_module_entry_point(destination, modules.names[i])) {
             free(template_metadata);
             goto failed;
         }
@@ -1259,7 +1291,7 @@ static bool generate_project(const char *project_name, const char *template_name
     }
     if (!(no_template
             ? append_module_project_makefile(project_path, modules.names[0])
-            : append_makefile(project_path, template_name, &modules, &required_modules)) ||
+            : append_makefile(project_path, template_name)) ||
         !append_project_readme(project_path, template_name, &modules, &hardware)) {
         free(template_metadata);
         goto failed;

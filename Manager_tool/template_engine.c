@@ -151,7 +151,8 @@ static char *render_module_code(const char *module_name, const char *member) {
             if (length > 2 && strcmp(entry->d_name + length - 2, ".h") == 0) {
                 if (strcmp(entry->d_name, "funconfig.h") == 0) continue;
                 char include[PATH_MAX];
-                snprintf(include, sizeof(include), "#include \"../../modules/%s/%s\"\n",
+                snprintf(include, sizeof(include),
+                    "#include \"../../modules/%s/%s\"\n",
                     module_name, entry->d_name);
                 buffer_append(&output, include);
             }

@@ -8,8 +8,10 @@
 static OLED_Display oled;
 
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     i2c_init();
+    #endif
 
     printf("\r\nI2C OLED Display Test (%s %dx%d, addr=0x%02X)\r\n",
         OLED_DRIVER_MODEL, OLED_WIDTH, OLED_HEIGHT, OLED_I2C_ADDR);
@@ -30,7 +32,7 @@ int main(void) {
 
     while (1) {
         Delay_Ms(1000);
-    }
+}
 
     return 0;
 }

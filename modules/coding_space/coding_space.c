@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "coding_space.h"
 #include "../../template/inspire-matrix/matrix_app.h"
 
 #define _OPCODE_PEN                 0b00
@@ -74,7 +75,14 @@ int8_t pointerLocation = 36;
 
 
 
-void rv_code_routine(void) {
+int main(void) {
+#ifndef FIRMWARE_BUILD_AS_MODULE
+    SystemInit();
+    ADC_init();
+    i2c_init();
+    init_storage();
+#endif
+    init_storage();
     printf("Game Start\n");
     for (int i = 0; i < NUM_LEDS; i++) {
         if(i <= 7 && i >=4){
@@ -856,17 +864,3 @@ void logoDisplay(void){
 }
 
 
-
-
-
-
-
-
-
-
-
-//////////////////////////////////////////////////
-//**********************************************//
-//****************  RV Paint    ****************//
-//**********************************************//
-//////////////////////////////////////////////////

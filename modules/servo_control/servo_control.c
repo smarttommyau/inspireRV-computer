@@ -1,11 +1,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "ch32v003fun.h"
 #include "ch32v003_GPIO_branchless.h"
 #define WS2812BSIMPLE_IMPLEMENTATION
 #include "InspireRV-computer/driver.h"
+#ifndef FIRMWARE_BUILD_AS_MODULE
+#define INSPIRE_MATRIX_COLORS_IMPLEMENTATION
+#endif
 #include "servo_driver.h"
 #include "colors.h"
 #include "matrix_display.h"
@@ -28,14 +32,7 @@ static uint8_t slots[3] = {4, 4, 4};
 static MatrixDisplay display;
 
 static void send_led_array(void) {
-    for (uint8_t i = 0; i < NUM_LEDS; i++) {
-        (void)MatrixDisplay_SetPixel(&display, i, (MatrixDisplay_Color){
-            .r = led_array[i].r,
-            .g = led_array[i].g,
-            .b = led_array[i].b
-        });
-    }
-    MatrixDisplay_Update(&display);
+    MatrixDisplay_Update(&display, led_array);
 }
 
 static void set_bar(uint8_t first_led, uint8_t slot, color_t active, color_t dim) {
@@ -75,11 +72,12 @@ static void set_servo_position(uint8_t servo_index) {
 }
 
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
-    ledDivider = 12;
     ADC_init();
     MatrixDisplay_Init(&display, LED_PIN);
-
+    MatrixDisplay_SetBrightness(&display, (uint8_t)(255 / 12));
+    #endif
     servos[0] = servo_init(SERVO_R0, SERVO_PWM_TIM1_CH1, slot_pos[4], 1);
     servos[1] = servo_init(SERVO_R1, SERVO_PWM_TIM1_CH2, slot_pos_for_reverse[4], 1);
     servos[2] = servo_init(SERVO_L0, SERVO_PWM_TIM2_CH1, slot_pos[4], 1);
@@ -90,7 +88,7 @@ int main(void) {
 
     printf("\r\n===================================================\r\n");
     printf("  InspireRV Flexible PWM Mode Servo Control\r\n");
-    printf("  Half Brightness LED Screen (ledDivider = 12)\r\n");
+    printf("  Dimmed LED Screen (brightness = 1/12)\r\n");
     printf("  Servo 0 (R0 / PC6): TIM1_CH1 (ptr=%p)\r\n", (void *)servos[0]);
     printf("  Servo 1 (R1 / PC7): TIM1_CH2 (ptr=%p)\r\n", (void *)servos[1]);
     printf("  Servo 2 (L0 / PC5): TIM2_CH1 (ptr=%p)\r\n", (void *)servos[2]);

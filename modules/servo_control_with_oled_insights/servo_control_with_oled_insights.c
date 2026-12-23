@@ -11,26 +11,19 @@
 #include "servo_driver.h"
 #include "SH1106_oled_i2c.h"
 #include "matrix_display.h"
+#ifndef FIRMWARE_BUILD_AS_MODULE
+#define INSPIRE_MATRIX_COLORS_IMPLEMENTATION
+#endif
 #include "colors.h"
 #include "neuron.h"
 
 #define LED_PIN GPIOA, 2
-#define R0 GPIOv_from_PORT_PIN(GPIO_port_C, 6)
-#define R1 GPIOv_from_PORT_PIN(GPIO_port_C, 7)
-#define L0 GPIOv_from_PORT_PIN(GPIO_port_C, 5)
 
 static MatrixDisplay matrix_display;
 
 // Send current led_array buffer to WS2812B LEDs on PA2
 static inline void sendLedArray(void) {
-    for (uint8_t i = 0; i < NUM_LEDS; i++) {
-        (void)MatrixDisplay_SetPixel(&matrix_display, i, (MatrixDisplay_Color){
-            .r = led_array[i].r,
-            .g = led_array[i].g,
-            .b = led_array[i].b
-        });
-    }
-    MatrixDisplay_Update(&matrix_display);
+    MatrixDisplay_Update(&matrix_display, led_array);
 }
 
 // ===========================================================================
@@ -619,20 +612,20 @@ static inline void debounce_refresh_servos(servo_t** servos, uint8_t count, uint
 }
 
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     // 1. System and Hardware Initialization
     SystemInit();
 
-    // Set screen LED brightness
-    ledDivider = 12;
-
+    
     // Initialize ADC for button reading
     ADC_init();
     MatrixDisplay_Init(&matrix_display, LED_PIN);
-
+    MatrixDisplay_SetBrightness(&matrix_display, (uint8_t)(255 / 12));
+    
     // Initialize I2C and SH1106 OLED Display
     i2c_init();
+    #endif
     i2c_result_e oled_res = OLED_Display_Init(&oled, OLED_I2C_ADDR);
-
     // Instantiate Servos:
     // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1
     // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2

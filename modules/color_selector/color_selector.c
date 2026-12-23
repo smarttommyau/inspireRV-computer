@@ -38,9 +38,11 @@ void show_color_pallete(Inspire3D_Display * display){
 
 char display_buffer[sizeof(Inspire3D_Display)];
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     GPIO_ADCinit();
     MY_I2C_init();
+    #endif
 
     printf("I2C initialized\n");
     // int seed = 0;

@@ -313,9 +313,11 @@ void blink_point(Inspire3D_Display * display, int index, Inspire3D_Color color, 
 
 char display_buffer[sizeof(Inspire3D_Display)];
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     GPIO_ADCinit();
     MY_I2C_init();
+    #endif
 
     printf("I2C initialized\n");
     // int seed = 0;

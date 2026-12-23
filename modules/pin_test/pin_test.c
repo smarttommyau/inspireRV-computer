@@ -1,8 +1,12 @@
 #define CH32V003_I2C_IMPLEMENTATION
+#include <stdlib.h>
 #include "ch32v003fun.h"
 #include <stdbool.h>
 #define WS2812BSIMPLE_IMPLEMENTATION
 #include "InspireRV-computer/driver.h"
+#ifndef FIRMWARE_BUILD_AS_MODULE
+#define INSPIRE_MATRIX_COLORS_IMPLEMENTATION
+#endif
 #include "colors.h"
 #include "fonts.h"
 #include "matrix_display.h"
@@ -40,20 +44,15 @@ static const test_pin_info_t test_pins[] = {
 
 static MatrixDisplay display;
 static void send_led_array(void) {
-    for (uint8_t i = 0; i < NUM_LEDS; i++) {
-        (void)MatrixDisplay_SetPixel(&display, i, (MatrixDisplay_Color){
-            .r = led_array[i].r,
-            .g = led_array[i].g,
-            .b = led_array[i].b
-        });
-    }
-    MatrixDisplay_Update(&display);
+    MatrixDisplay_Update(&display, led_array);
 }
 
 int main(void) {
+#ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     GPIO_ADCinit();
     MatrixDisplay_Init(&display, LED_PIN);
+#endif
 
     uint8_t pin_idx = 0;
     bool write_mode = false; // false = read mode, true = write mode

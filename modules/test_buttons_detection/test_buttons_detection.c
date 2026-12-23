@@ -5,9 +5,11 @@
 
 
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     GPIO_ADCinit();
-
+    #endif
+    
     Delay_Ms(1000);
 
 

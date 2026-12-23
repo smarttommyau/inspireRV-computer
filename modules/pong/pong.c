@@ -121,6 +121,7 @@ void moveBluePad(ABCD_KEY key){
 int seed = 0;
 
 int main(void) {
+    #ifndef FIRMWARE_BUILD_AS_MODULE
     // initialize everthing
     SystemInit();
     GPIO_ADCinit();
@@ -130,6 +131,7 @@ int main(void) {
     Inspire3D_Display *display = (Inspire3D_Display*)display_buffer;
     Inspire3D_Display_Init(display,GPIOA,PA2);
     // coords of pad 3x3 plane
+    #endif
 while(1){
     draw_pad(display, 1, 1, 0, Inspire3D_Color_Red);
     draw_pad(display, 1, 1, 4, Inspire3D_Color_Blue);

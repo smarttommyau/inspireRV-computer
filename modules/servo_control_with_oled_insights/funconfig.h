@@ -33,4 +33,3 @@
 #define R0  GPIOv_from_PORT_PIN(GPIO_port_C, 6)
 #define R1  GPIOv_from_PORT_PIN(GPIO_port_C, 7)
 #define L0  GPIOv_from_PORT_PIN(GPIO_port_C, 5)
-#define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)

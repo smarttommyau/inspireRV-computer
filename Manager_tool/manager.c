@@ -368,7 +368,7 @@ static bool copy_tree(const char *source, const char *destination,
 }
 
 static bool write_module_entry_point(const char *module_directory,
-    const char *module_name) {
+    const char *module_name, const char *template_name) {
     char path[PATH_MAX];
     if (!append_path(path, sizeof(path), module_directory, "module_entry.c")) {
         return false;
@@ -380,14 +380,27 @@ static bool write_module_entry_point(const char *module_directory,
             module_name, strerror(errno));
         return false;
     }
+    fprintf(file, "#define TEMPLATE_NAME %s\n",
+        strcmp(template_name, "inspire3d-risc-v") == 0
+            ? "inspire3d_risc_v" : "inspire_matrix");
+    if (strcmp(template_name, "inspire3d-risc-v") == 0) {
+        fputs(
+            "#define INSPIRE3D_DISPLAY_HEADER_ONLY\n",
+            file);
+    }
+    char entry_point[256];
+    snprintf(entry_point, sizeof(entry_point),
+        strcmp(template_name, "inspire3d-risc-v") == 0
+            ? "module_%s_main" : "%s_main",
+        module_name);
     fprintf(file,
         "#if __has_include(\"funconfig.h\")\n"
         "#include \"funconfig.h\"\n"
         "#endif\n"
-        "#define main %s_main\n"
+        "#define main %s\n"
         "#include \"%s.c\"\n"
         "#undef main\n",
-        module_name, module_name);
+        entry_point, module_name);
     if (fclose(file) != 0) {
         snprintf(manager_error, sizeof(manager_error),
             "Cannot finish module entry point for '%s'", module_name);
@@ -1236,8 +1249,10 @@ static bool generate_project(const char *project_name, const char *template_name
             free(template_metadata);
             goto failed;
         }
-        if (!no_template && strcmp(template_name, "inspire-matrix") == 0 &&
-            !write_module_entry_point(destination, modules.names[i])) {
+        if (!no_template &&
+            (strcmp(template_name, "inspire-matrix") == 0 ||
+             strcmp(template_name, "inspire3d-risc-v") == 0) &&
+            !write_module_entry_point(destination, modules.names[i], template_name)) {
             free(template_metadata);
             goto failed;
         }

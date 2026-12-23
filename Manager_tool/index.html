@@ -28,7 +28,7 @@
 <body>
   <h1>InspireRV Firmware Manager</h1>
   <p class="muted">Generate a self-contained firmware project under <code>firmware/project_codes/</code>.</p>
-  <p id="build-info" class="warning">Selected standalone modules build as separate binaries. The selected template image is copied to <code>firmware/build/&lt;project-name&gt;/output.hex</code>.</p>
+  <p id="build-info" class="warning">Selected modules are compiled into one template firmware image, copied to <code>firmware/build/&lt;project-name&gt;/output.hex</code>.</p>
 
   <form id="generator">
     <label for="project">Project name</label>
@@ -138,7 +138,7 @@
         item.author || "Not specified"
       }. Required drivers: ${item.required_hardwares.join(", ") || "none"}.`;
       buildInfo.textContent =
-        "Selected standalone modules build as separate binaries. The template Intel HEX image is copied to firmware/build/<project-name>/output.hex.";
+        "Selected modules are compiled into one template firmware image. Its Intel HEX image is copied to firmware/build/<project-name>/output.hex.";
       renderModules();
     }
 

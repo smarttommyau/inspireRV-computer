@@ -1,7 +1,17 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "matrix_app.h"
 #include "coding_space.h"
-#include "../../template/inspire-matrix/matrix_app.h"
+#ifdef MODULE_HAS_painting_space
+#include "../painting_space/painting_space.h"
+#endif
+
+const color_t opcodeColor = {100, 0, 0};
+const color_t valueColor = {0, 0, 100};
+color_t pageground = {0, 10, 0};
+color_t rvPointerColor = {.r = 150, .g = 150, .b = 150};
+color_t rvPendownColor = {.r = 255, .g = 0, .b = 0};
+color_t rvClearColor = {.r = 0, .g = 0, .b = 0};
 
 #define _OPCODE_PEN                 0b00
 #define _RVCODE_OPCODE_CLRSCREEN    0b00000
@@ -48,14 +58,9 @@
 #define _DIR_FD270                  1
 #define _DIR_FD315                  9
 #define _DIR_STOP                   0
-#define _TOTAL_CODE_LINE            28
-
-void rv_code_routine(void);
-void rvCodeRun(uint8_t direct_result);
 // uint8_t opGroupExtraction(uint8_t received_message[8]);
 // uint8_t opCodeExtraction(uint8_t received_message[8]);
 // uint8_t varExtraction(uint8_t received_message[8]);
-void toCodingSpace(uint8_t curr_page);
 const uint32_t timeout_flash = 200;
 uint32_t timeout_var_code = 150;
 uint32_t timeout_line_code = 300;
@@ -72,6 +77,22 @@ typedef struct rvCodeParts {
 rvCodeParts rv_coding_board[64]={{.part = '0'}}; // 8x8 gameboard
 int8_t pointerLocation = 36;
 
+#ifndef FIRMWARE_BUILD_AS_MODULE
+void matrix_save_opcode(uint16_t opcode_no, uint8_t *data) {
+    if (opcode_no >= opcode_page_no_max) return;
+    uint16_t page_no = opcode_addr_begin +
+        opcode_no * sizeof_opcode_data_aspage + opcode_page_no;
+    matrix_storage_save(page_no, sizeof_opcode_data_aspage, data,
+        sizeof_opcode_data);
+}
+
+void matrix_load_opcode(uint16_t opcode_no, uint8_t *data) {
+    if (opcode_no >= opcode_page_no_max) return;
+    uint16_t page_no = opcode_addr_begin +
+        opcode_no * sizeof_opcode_data_aspage + opcode_page_no;
+    matrix_storage_load(page_no, data, sizeof_opcode_data);
+}
+#endif
 
 
 
@@ -236,6 +257,7 @@ int main(void) {
             flushCanvas();
         }
     }
+    return 0;
 }
 
 
@@ -479,6 +501,7 @@ void rvCodeRun(uint8_t direct_result){
                     case _RVCODE_OPCODE_LOADMUSIC:
                         break;
                     case _RVCODE_OPCODE_LOADPAINT:
+#ifdef MODULE_HAS_painting_space
                         printf("Load Paint %d\n", var_line_storage[line_run]);
                         load_paint(var_line_storage[line_run], led_array, 1);
 
@@ -486,6 +509,7 @@ void rvCodeRun(uint8_t direct_result){
                             rv_coding_board[i] = (rvCodeParts){'x', led_array[i]};
                             //canvas[i].color = led_array[i];
                         }
+#endif
                         //flushCanvas();
                         break;
                     case _RVCODE_OPCODE_JUMPP1:
@@ -862,5 +886,3 @@ void logoDisplay(void){
     //printf("\n");
     sendLedArray();
 }
-
-

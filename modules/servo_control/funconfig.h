@@ -15,3 +15,7 @@
 #define NUM_BUTTONS NUM_LEDS
 
 #endif
+
+#define SERVO_R0 GPIOv_from_PORT_PIN(GPIO_port_C, 6)
+#define SERVO_R1 GPIOv_from_PORT_PIN(GPIO_port_C, 7)
+#define SERVO_L0 GPIOv_from_PORT_PIN(GPIO_port_C, 5)

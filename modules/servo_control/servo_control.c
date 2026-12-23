@@ -15,9 +15,6 @@
 #include "matrix_display.h"
 
 #define LED_PIN GPIOA, 2
-#define SERVO_R0 GPIOv_from_PORT_PIN(GPIO_port_C, 6)
-#define SERVO_R1 GPIOv_from_PORT_PIN(GPIO_port_C, 7)
-#define SERVO_L0 GPIOv_from_PORT_PIN(GPIO_port_C, 5)
 
 static const uint8_t slot_pos[8] = {
     36, 67, 99, 130, 161, 192, 224, 255
@@ -72,12 +69,12 @@ static void set_servo_position(uint8_t servo_index) {
 }
 
 int main(void) {
-    #ifndef FIRMWARE_BUILD_AS_MODULE
+#ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     ADC_init();
+#endif
     MatrixDisplay_Init(&display, LED_PIN);
     MatrixDisplay_SetBrightness(&display, (uint8_t)(255 / 12));
-    #endif
     servos[0] = servo_init(SERVO_R0, SERVO_PWM_TIM1_CH1, slot_pos[4], 1);
     servos[1] = servo_init(SERVO_R1, SERVO_PWM_TIM1_CH2, slot_pos_for_reverse[4], 1);
     servos[2] = servo_init(SERVO_L0, SERVO_PWM_TIM2_CH1, slot_pos[4], 1);

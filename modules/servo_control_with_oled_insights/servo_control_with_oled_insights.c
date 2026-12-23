@@ -1,4 +1,6 @@
+#ifndef FIRMWARE_BUILD_AS_MODULE
 #define CH32V003_I2C_IMPLEMENTATION
+#endif
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -619,12 +621,12 @@ int main(void) {
     
     // Initialize ADC for button reading
     ADC_init();
-    MatrixDisplay_Init(&matrix_display, LED_PIN);
-    MatrixDisplay_SetBrightness(&matrix_display, (uint8_t)(255 / 12));
     
     // Initialize I2C and SH1106 OLED Display
     i2c_init();
     #endif
+    MatrixDisplay_Init(&matrix_display, LED_PIN);
+    MatrixDisplay_SetBrightness(&matrix_display, (uint8_t)(255 / 12));
     i2c_result_e oled_res = OLED_Display_Init(&oled, OLED_I2C_ADDR);
     // Instantiate Servos:
     // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1

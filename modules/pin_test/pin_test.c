@@ -51,8 +51,8 @@ int main(void) {
 #ifndef FIRMWARE_BUILD_AS_MODULE
     SystemInit();
     GPIO_ADCinit();
-    MatrixDisplay_Init(&display, LED_PIN);
 #endif
+    MatrixDisplay_Init(&display, LED_PIN);
 
     uint8_t pin_idx = 0;
     bool write_mode = false; // false = read mode, true = write mode

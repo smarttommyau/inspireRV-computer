@@ -1,10 +1,10 @@
 #pragma once
+#include <stdlib.h>
+#include <stdio.h>
 #include "ch32v003fun.h"
 #include "funconfig.h"
 #include "../../data/buttons.h"
 #include "ch32v003_GPIO_branchless.h"
-#include <stdlib.h>
-#include <stdio.h>
 
 #ifdef WS2812BSIMPLE_IMPLEMENTATION
 #if FUNCONF_SYSTICK_USE_HCLK != 1

@@ -66,13 +66,17 @@ int main(void) {
             funPinMode(curr_pin->pin_code, GPIO_Speed_10MHz | GPIO_CNF_OUT_PP);
             funDigitalWrite(curr_pin->pin_code, pin_out_val ? FUN_HIGH : FUN_LOW);
         } else {
-            funPinMode(curr_pin->pin_code, GPIO_Speed_10MHz | GPIO_CNF_IN_PUPD);
+            funPinMode(curr_pin->pin_code, GPIO_Speed_In | GPIO_CNF_IN_PUPD);
         }
 
         // Read pin state
         int pin_reading = funDigitalRead(curr_pin->pin_code);
 
-        // Update display entirely on matrix (no printf)
+        printf("Pin: %s (Code: %d, Display Num: %d) | Mode: %s | State: %d\n",
+               curr_pin->name, curr_pin->pin_code, curr_pin->display_num,
+               write_mode ? "WRITE" : "READ", pin_reading);
+        Delay_Ms(100);
+        // Update display entirely on matrix 
         clear();
 
         // Top row (row 0): Mode indicator (Red = Write, Blue = Read)

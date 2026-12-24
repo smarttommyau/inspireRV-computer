@@ -1,0 +1,8 @@
+{
+  "name": "Test Music",
+  "description": "Simple hardware sound test playing a musical scale on the InspireRV computer speaker (PC3).",
+  "type": "tests",
+  "author": "smarttommyau",
+  "required_hardwares": ["InspireRV-computer"],
+  "applicable_hardwares": {}
+}

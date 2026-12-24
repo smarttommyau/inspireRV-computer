@@ -1,0 +1,8 @@
+{
+  "name": "InspireTree Test",
+  "description": "Exercise InspireTree level colors and front/back button controls from an Inspire Matrix controller.",
+  "type": "tests",
+  "author": "InspireRV project",
+  "required_hardwares": ["InspireRV-computer", "inspire-matrix-display", "InspireTree"],
+  "applicable_hardwares": {}
+}

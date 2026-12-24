@@ -1,0 +1,8 @@
+{
+  "name": "Test LED Strip",
+  "description": "Send a smooth Red-to-Blue gradient to an external WS2812B LED strip with configurable length.",
+  "type": "tests",
+  "author": "developer",
+  "required_hardwares": [],
+  "applicable_hardwares": {}
+}

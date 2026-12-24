@@ -21,6 +21,7 @@ a `README.md`. Firmware-integrated modules use the platform template's
 | `servo_control_with_oled_insights` | module | Servo control with SH1106 neuron visualizations |
 | `i2c_oled_display_test` | tests | SH1106 I2C display smoke test |
 | `pin_test` | module | Inspire Matrix GPIO pin test (read and write modes) |
+| `test_led_strip` | module | WS2812B external LED strip red-to-blue gradient test |
 
 Build a firmware binary from a module directory with `make`, or build its host
 emulator with `make emulator`. Both can also be run through `make -C` from the

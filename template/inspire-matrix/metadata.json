@@ -6,6 +6,7 @@
   "required_hardwares": ["InspireRV-computer", "inspire-matrix-display"],
   "applicable_hardwares": {
     "Servo": {"description": "Servo motor hardware"},
-    "SH1106": {"description": "SH1106 I2C OLED display"}
+    "SH1106": {"description": "SH1106 I2C OLED display"},
+    "InspireTree": {"description": "InspireTree WS2812B level lights and button input"}
   }
 }

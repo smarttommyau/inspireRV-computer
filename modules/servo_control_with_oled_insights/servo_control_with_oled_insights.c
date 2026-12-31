@@ -61,13 +61,14 @@ static inline int16_t slot_to_milli(uint8_t slot) {
 }
 
 // Global servo object pointers and slot tracking
+// s0 = First Servo (w1), s1 = Middle Servo (b), s2 = Last Servo (w2)
 static servo_t* s0 = (void*)0;
 static servo_t* s1 = (void*)0;
 static servo_t* s2 = (void*)0;
 
-static uint8_t s0_slot = 4; // Default to Slot 4
-static uint8_t s1_slot = 4;
-static uint8_t s2_slot = 4;
+static uint8_t s0_slot = 4; // Default to Slot 4 (Servo 0 / w1)
+static uint8_t s1_slot = 4; // Default to Slot 4 (Servo 1 / Bias b)
+static uint8_t s2_slot = 4; // Default to Slot 4 (Servo 2 / w2)
 
 static uint8_t input_x1 = 0; // x1 input switch (0=OFF, 1=ON)
 static uint8_t input_x2 = 0; // x2 input switch (0=OFF, 1=ON)
@@ -201,10 +202,11 @@ static inline void OLED_Display_FillCircle(OLED_Display *display, int16_t x0, in
 }
 
 // Sync neuron calculations from current servo slots and input switches
+// s0_slot -> w1 (First Servo), s2_slot -> w2 (Last Servo), s1_slot -> b (Bias)
 static void sync_neuron_data(void) {
     neuron_in_w1 = slot_to_milli(s0_slot);
-    neuron_in_w2 = slot_to_milli(s1_slot);
-    neuron_in_b  = slot_to_milli(s2_slot);
+    neuron_in_w2 = slot_to_milli(s2_slot);
+    neuron_in_b  = slot_to_milli(s1_slot);
     neuron_in_x1 = input_x1;
     neuron_in_x2 = input_x2;
     neuron_update();
@@ -549,15 +551,15 @@ static void update_light_bars(void) {
     sync_neuron_data();
 
     // Row 0 Status Indicators
-    set_color(0, (color_t){.r = 0,   .g = 150, .b = 255}); // S0 Cyan indicator
-    set_color(1, (color_t){.r = 0,   .g = 220, .b = 50});  // S1 Green indicator
-    set_color(2, (color_t){.r = 255, .g = 100, .b = 0});   // S2 Orange indicator
+    set_color(0, (color_t){.r = 0,   .g = 150, .b = 255}); // S0 Cyan indicator (w1)
+    set_color(1, (color_t){.r = 0,   .g = 220, .b = 50});  // S2 Green indicator (w2)
+    set_color(2, (color_t){.r = 255, .g = 100, .b = 0});   // S1 Orange indicator (Bias b)
     set_color(3, input_x1 ? (color_t){.r = 255, .g = 150, .b = 15} : (color_t){.r = 50, .g = 30, .b = 0});  // x1
     set_color(4, input_x2 ? (color_t){.r = 178, .g = 102, .b = 255} : (color_t){.r = 35, .g = 20, .b = 50}); // x2
     set_color(5, neuron_out_z_color == NEURON_GREEN ?
                  (color_t){.r = 0, .g = 255, .b = 0} : (color_t){.r = 255, .g = 0, .b = 0}); // z Result
 
-    // Row 1 (LEDs 8..15) -> Servo 0 Light Bar (Cyan)
+    // Row 1 (LEDs 8..15) -> Servo 0 Light Bar (w1 - Cyan - First Servo)
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 8 + (7 - col);
         if (col <= s0_slot) {
@@ -567,20 +569,20 @@ static void update_light_bars(void) {
         }
     }
 
-    // Row 2 (LEDs 16..23) -> Servo 1 Light Bar (Green)
+    // Row 2 (LEDs 16..23) -> Servo 2 Light Bar (w2 - Green - Last Servo)
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 16 + (7 - col);
-        if (col <= s1_slot) {
+        if (col <= s2_slot) {
             set_color(led_idx, (color_t){.r = 0, .g = 220, .b = 50});  // Active Green
         } else {
             set_color(led_idx, (color_t){.r = 0, .g = 20,  .b = 4});   // Dim background
         }
     }
 
-    // Row 3 (LEDs 24..31) -> Servo 2 Light Bar (Orange)
+    // Row 3 (LEDs 24..31) -> Bias b Light Bar (Bias b - Orange - Moves All 3 Servos Together)
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 24 + (7 - col);
-        if (col <= s2_slot) {
+        if (col <= s1_slot) {
             set_color(led_idx, (color_t){.r = 255, .g = 100, .b = 0}); // Active Orange
         } else {
             set_color(led_idx, (color_t){.r = 25,  .g = 8,   .b = 0});  // Dim background
@@ -629,9 +631,9 @@ int main(void) {
     MatrixDisplay_SetBrightness(&matrix_display, (uint8_t)(255 / 12));
     i2c_result_e oled_res = OLED_Display_Init(&oled, OLED_I2C_ADDR);
     // Instantiate Servos:
-    // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1
-    // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2
-    // Servo 2 on L1 (PC5) -> SERVO_PWM_TIM2_CH1
+    // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1 (First Servo: w1)
+    // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2 (Middle Servo: Bias b)
+    // Servo 2 on L1 (PC5) -> SERVO_PWM_TIM2_CH1 (Last Servo: w2)
     s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1);
     s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos_for_reverse[s1_slot], 1);
     s2 = servo_init(L1, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1);
@@ -658,19 +660,33 @@ int main(void) {
         // Check Matrix Touch Screen Button Grid
         int8_t m_btn = matrix_pressed_two();
         if (m_btn != no_button_pressed) {
-            // Row 1 (Buttons 8..15) -> Servo 0 (w1) position
+            // Row 1 (Buttons 8..15) -> Servo 0 (w1) position (First Servo)
             if (m_btn >= 8 && m_btn <= 15) {
                 s0_slot = 15 - m_btn;
                 updated_servo = true;
             }
-            // Row 2 (Buttons 16..23) -> Servo 1 (w2) position
+            // Row 2 (Buttons 16..23) -> Servo 2 (w2) position (Last Servo)
             else if (m_btn >= 16 && m_btn <= 23) {
-                s1_slot = 23 - m_btn;
+                s2_slot = 23 - m_btn;
                 updated_servo = true;
             }
-            // Row 3 (Buttons 24..31) -> Servo 2 (b) position
+            // Row 3 (Buttons 24..31) -> Bias (b) controls ALL 3 SERVOS up and down together!
             else if (m_btn >= 24 && m_btn <= 31) {
-                s2_slot = 31 - m_btn;
+                uint8_t new_b_slot = 31 - m_btn;
+                int8_t delta = (int8_t)new_b_slot - (int8_t)s1_slot;
+                s1_slot = new_b_slot;
+
+                // Move all 3 servos up/down together by delta
+                int16_t new_s0 = (int16_t)s0_slot + delta;
+                if (new_s0 < 0) new_s0 = 0;
+                if (new_s0 > 7) new_s0 = 7;
+                s0_slot = (uint8_t)new_s0;
+
+                int16_t new_s2 = (int16_t)s2_slot + delta;
+                if (new_s2 < 0) new_s2 = 0;
+                if (new_s2 > 7) new_s2 = 7;
+                s2_slot = (uint8_t)new_s2;
+
                 updated_servo = true;
             }
             // Row 4 (Buttons 32..39): NEW OLED METRICS TABLE & CONTROL ROW!
@@ -701,34 +717,42 @@ int main(void) {
         // Check Panel / Joypad Buttons
         int8_t p_btn = matrix_pressed_panel();
         if (p_btn != no_button_pressed) {
-            // JOY 1: Servo 0 step down
+            // JOY 1: Servo 0 (w1 - First Servo) step down
             if (JOY_1_pressed()) {
                 if (s0_slot > 0) s0_slot--;
                 updated_servo = true;
             }
-            // JOY 3: Servo 0 step up
+            // JOY 3: Servo 0 (w1 - First Servo) step up
             else if (JOY_3_pressed()) {
                 if (s0_slot < 7) s0_slot++;
                 updated_servo = true;
             }
-            // JOY 4: Servo 1 step up
+            // JOY 4: Servo 2 (w2 - Last Servo) step up
             else if (JOY_4_pressed()) {
-                if (s1_slot < 7) s1_slot++;
+                if (s2_slot < 7) s2_slot++;
                 updated_servo = true;
             }
-            // JOY 6: Servo 1 step down
+            // JOY 6: Servo 2 (w2 - Last Servo) step down
             else if (JOY_6_pressed()) {
-                if (s1_slot > 0) s1_slot--;
-                updated_servo = true;
-            }
-            // JOY 7: Servo 2 step down
-            else if (JOY_7_pressed()) {
                 if (s2_slot > 0) s2_slot--;
                 updated_servo = true;
             }
-            // JOY 9: Servo 2 step up
+            // JOY 7: Bias (b) step down (moves ALL 3 SERVOS down together)
+            else if (JOY_7_pressed()) {
+                if (s1_slot > 0) {
+                    s1_slot--;
+                    if (s0_slot > 0) s0_slot--;
+                    if (s2_slot > 0) s2_slot--;
+                }
+                updated_servo = true;
+            }
+            // JOY 9: Bias (b) step up (moves ALL 3 SERVOS up together)
             else if (JOY_9_pressed()) {
-                if (s2_slot < 7) s2_slot++;
+                if (s1_slot < 7) {
+                    s1_slot++;
+                    if (s0_slot < 7) s0_slot++;
+                    if (s2_slot < 7) s2_slot++;
+                }
                 updated_servo = true;
             }
             // JOY 2: Previous OLED Plot Mode

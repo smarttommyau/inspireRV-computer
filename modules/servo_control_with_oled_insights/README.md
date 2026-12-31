@@ -1,7 +1,5 @@
 # Servo Control with OLED Insights
 
-> **FIXME: draft**
-
 An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 8x8 WS2812B matrix touch button controls, fixed-point AI Neuron calculations (from `neuron.h`), and real-time graphical plots on a SH1106 128x64 OLED display.
 
 ---
@@ -9,13 +7,13 @@ An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 
 ## 1. Features
 
 - **3 SG90 Servos Mapped to AI Neuron Parameters:**
-  - **Servo 0 (PC6 / TIM1_CH1):** Weight $w_1$ (range $-1.000$ to $+1.000$)
-  - **Servo 1 (PC7 / TIM1_CH2):** Weight $w_2$ (range $-1.000$ to $+1.000$)
-  - **Servo 2 (PC5 / TIM2_CH1):** Bias $b$ (range $-1.000$ to $+1.000$)
+  - **Servo 0 (PC6 / TIM1_CH1 - First Servo):** Weight $w_1$ (range $-1.000$ to $+1.000$)
+  - **Servo 1 (PC7 / TIM1_CH2 - Middle Servo):** Bias $b$ baseline (moves with Bias)
+  - **Servo 2 (PC5 / TIM2_CH1 - Last Servo):** Weight $w_2$ (range $-1.000$ to $+1.000$)
 - **Touch Screen Matrix Controls (8x8 Buttons & WS2812B Light Bars):**
-  - **Row 1 (Buttons 8..15):** Set Servo 0 ($w_1$) position slot (0..7)
-  - **Row 2 (Buttons 16..23):** Set Servo 1 ($w_2$) position slot (0..7)
-  - **Row 3 (Buttons 24..31):** Set Servo 2 ($b$) position slot (0..7)
+  - **Row 1 (Buttons 8..15):** Set Weight $w_1$ position slot (0..7) — **Controls First Servo (Servo 0)**
+  - **Row 2 (Buttons 16..23):** Set Weight $w_2$ position slot (0..7) — **Controls Last Servo (Servo 2)**
+  - **Row 3 (Buttons 24..31):** Set Bias $b$ position slot (0..7) — **Moves ALL 3 Servos Up and Down Together**
   - **Row 4 (Buttons 32..39): OLED METRICS GRAPH PLOT SELECTOR ROW!**
     - **Col 0 (Button 32):** Mode 0 — **Neuron Schematic Diagram & Dashboard Plot**
     - **Col 1 (Button 33):** Mode 1 — **Weight 1 ($w_1$) Line Graph Plot** ($y = w_1 \cdot x + b$)
@@ -29,8 +27,6 @@ An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 
 ---
 
 ## 2. OLED Graphical Views
-
-> This is just breifly created, to 
 
 | Mode | Plot Name | Visual Elements Drawn on SH1106 OLED |
 | :---: | :--- | :--- |
